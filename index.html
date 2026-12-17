@@ -357,16 +357,21 @@ function isOpen(item,when){
   if(yest&&yest[1]>1440&&now<yest[1]-1440)return true;
   return false; /* 查證過但今天休息/該時段沒開 */
 }
-function nextOpenLabel(item,when){
-  var info=hoursOf(item); if(!info||info.h==="24")return "";
+function nextOpenInfo(item,when){
+  var info=hoursOf(item); if(!info||info.h==="24")return null;
   var d=when||new Date();
   for(var add=0;add<8;add++){
     var day=(d.getDay()+add)%7, slot=info.h[day];
     if(!slot)continue;
-    if(add===0&&d.getHours()*60+d.getMinutes()>=slot[0])continue;
-    return (add===0?"今天":add===1?"明天":"週"+"日一二三四五六"[day])+" "+fmtMin(slot[0])+" 開門";
+    var at=new Date(d.getFullYear(),d.getMonth(),d.getDate()+add,Math.floor(slot[0]/60),slot[0]%60,0,0);
+    if(at>d)return{at:at,minutes:Math.round((at-d)/60000),addDays:add,openMinutes:slot[0]};
   }
-  return "";
+  return null;
+}
+function nextOpenLabel(item,when){
+  var next=nextOpenInfo(item,when); if(!next)return "";
+  var day=next.at.getDay();
+  return (next.addDays===0?"今天":next.addDays===1?"明天":"週"+"日一二三四五六"[day])+" "+fmtMin(next.openMinutes)+" 開門";
 }
 /* ---------- 真實平台店家（只保留店名與營業時間，價格為參考） ---------- */
 function real(shop,item,price,rating,eta,temp,type,drink,topping,drinkOnly){
@@ -729,7 +734,7 @@ function freshState(keep){
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,offerGiveUp:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
     favorites:keep&&prev?prev.favorites:defaultFavorites(),favSeq:keep&&prev?prev.favSeq:7,
-    drawnFavId:keep&&prev?prev.drawnFavId:1,favForm:null,
+    drawnFavId:keep&&prev?prev.drawnFavId:null,favDrawing:false,favDrawDisplayId:null,favForm:null,
     simTime:"now",simLoc:prev?prev.simLoc:"unset",simResult:"",simAsking:false,simTargetMinutes:null,
     place:prev?prev.place:"unset",dormSet:prev?prev.dormSet:false,dormCoord:prev?prev.dormCoord:null,
     habitAdjust:prev?prev.habitAdjust:false,simTimeMode:prev?prev.simTimeMode:"now",simCustomTime:prev?prev.simCustomTime:"17:40",
@@ -1412,15 +1417,99 @@ function geoCheckDorm(){
 /* ---------- 訂餐幫手：常訂清單抽一家 ---------- */
 function drawnFavorite(){
   var f=state.favorites.filter(function(x){return x.id===state.drawnFavId;})[0];
-  return f||state.favorites[0]||null;
+  return f||null;
 }
-function drawFavorite(){
+/* 抽一家只抽該時段有營業、或 60 分鐘內快開的常訂；休息中/未查證不抽 */
+function favoriteDrawWhen(){
+  var c=(state.pending&&state.pending.constraints)||state.lastConstraints;
+  if(c&&c.targetMinutes!=null)return targetWhen(c);
+  if(state.simAsking&&state.simTargetMinutes!=null){
+    var d=new Date();d.setHours(Math.floor(state.simTargetMinutes/60),state.simTargetMinutes%60,0,0);return d;
+  }
+  return new Date();
+}
+function favoriteStatus(fav,when){
+  var item=matchShopIn(fav.shop,REAL_CATALOG);
+  if(!item)return{fav:fav,item:null,kind:"unverified",next:null};
+  var open=isOpen(item,when);
+  if(open===true)return{fav:fav,item:item,kind:"open",next:null};
+  if(open===null)return{fav:fav,item:item,kind:"unverified",next:null};
+  var next=nextOpenInfo(item,when);
+  if(next&&next.minutes<=60)return{fav:fav,item:item,kind:"soon",next:next};
+  return{fav:fav,item:item,kind:"closed",next:next};
+}
+function favoriteStatuses(when){
+  return state.favorites.map(function(f){return favoriteStatus(f,when);});
+}
+function eligibleFavoriteStatuses(when){
+  return favoriteStatuses(when).filter(function(s){return s.kind==="open"||s.kind==="soon";});
+}
+function earliestFavoriteOpening(when){
+  var best=null;
+  favoriteStatuses(when).forEach(function(s){
+    if(s.next&&(!best||s.next.minutes<best.next.minutes))best=s;
+  });
+  return best;
+}
+function allFavoritesClosedMessage(when){
+  var earliest=earliestFavoriteOpening(when);
+  if(!earliest)return "現在常訂都休息或營業時間還沒查證，先加一家有營業的吧。";
+  var dayLabel=earliest.next.addDays===0?"":earliest.next.addDays===1?"明天 ":"週"+"日一二三四五六"[earliest.next.at.getDay()]+" ";
+  return "現在常訂都休息，最早開的是"+earliest.fav.shop+"，"+dayLabel+fmtMin(earliest.next.openMinutes)+" 開。";
+}
+function drawFavorite(when){
   if(!state.favorites.length){state.drawnFavId=null;return null;}
-  var pool=state.favorites.filter(function(x){return x.id!==state.drawnFavId;});
-  if(!pool.length)pool=state.favorites; /* 只剩一家就抽那家 */
-  var pickFav=pool[Math.floor(Math.random()*pool.length)];
+  var eligible=eligibleFavoriteStatuses(when||favoriteDrawWhen());
+  if(!eligible.length){state.drawnFavId=null;return null;}
+  var pool=eligible.filter(function(s){return s.fav.id!==state.drawnFavId;});
+  if(!pool.length)return eligible[0].fav; /* 該時段只剩一家有營業/快開，就留這家 */
+  var pickFav=pool[Math.floor(Math.random()*pool.length)].fav;
   state.drawnFavId=pickFav.id;
   return pickFav;
+}
+function ensureDrawnFavorite(when){
+  var at=when||favoriteDrawWhen(),cur=drawnFavorite();
+  if(cur){
+    var st=favoriteStatus(cur,at);
+    if(st.kind==="open"||st.kind==="soon")return cur;
+  }
+  return drawFavorite(at);
+}
+/* 抽取動畫：店名在可抽池裡快速輪播、逐漸變慢，約 1 秒停在抽中店家 */
+var FAV_DRAW_DELAYS=[50,50,60,70,80,90,110,130,160,200];
+function favoriteDrawPool(when){
+  return eligibleFavoriteStatuses(when||favoriteDrawWhen()).map(function(s){return s.fav;});
+}
+var favDrawTimer=null;
+function startDrawFavorite(when){
+  if(state.favDrawing)return null;
+  var at=when||favoriteDrawWhen();
+  var pool=favoriteDrawPool(at);
+  if(!pool.length){
+    state.drawnFavId=null;state.favDrawDisplayId=null;
+    if(state.favorites.length)setNotice(allFavoritesClosedMessage(at),"warn");
+    render();return null;
+  }
+  var beforeDrawn=state.drawnFavId;
+  var finalFav=drawFavorite(at); /* 先決定抽中哪家，動畫停在這家 */
+  state.favDrawing=true;
+  var step=0,lastDisplayId=null;
+  function tick(){
+    if(step>=FAV_DRAW_DELAYS.length){
+      state.favDrawing=false;state.favDrawDisplayId=null;favDrawTimer=null;
+      if(finalFav&&finalFav.id===beforeDrawn&&pool.length===1)
+        setNotice("這個時段只有這家常訂有營業或快開，先抽這家。");
+      render();return;
+    }
+    var choices=pool.filter(function(f){return f.id!==lastDisplayId;});
+    if(!choices.length)choices=pool;
+    var shown=step===FAV_DRAW_DELAYS.length-1?finalFav:choices[Math.floor(Math.random()*choices.length)];
+    lastDisplayId=shown.id;state.favDrawDisplayId=shown.id;
+    step+=1;render();
+    favDrawTimer=setTimeout(tick,FAV_DRAW_DELAYS[step-1]);
+  }
+  tick();
+  return finalFav;
 }
 function copyFavorite(fav){
   var text=fav.shop+" "+fav.item;
@@ -1447,21 +1536,21 @@ function saveFavorite(shop,item){
   state.favSeq+=1;
   var nf={id:state.favSeq,shop:shop,item:item,count:0};
   state.favorites.push(nf);state.favForm=null;
-  if(!drawnFavorite())state.drawnFavId=nf.id;
   setNotice("加到常訂了。");
   return nf;
 }
 function deleteFavorite(id){
   var before=state.favorites.length;
   state.favorites=state.favorites.filter(function(x){return x.id!==id;});
-  if(state.drawnFavId===id)state.drawnFavId=state.favorites.length?state.favorites[0].id:null;
+  if(state.drawnFavId===id)state.drawnFavId=null;
   if(state.favForm&&state.favForm.id===id)state.favForm=null;
   if(state.favorites.length<before)setNotice("常訂刪除了。");
   return state.favorites.length<before;
 }
 function orderFavorite(fav,when){
-  /* 抽到的常訂直接點餐：切真實平台 Uber Eats 推薦該店→好呀→最後確認訂單；休息/未查證/找不到明說 */
+  /* 抽到的常訂直接點餐：有營業切真實平台 Uber Eats 推薦該店→好呀→最後確認訂單；快開先提示幾點開不假裝可訂；休息/未查證/找不到明說 */
   if(!fav)return null;
+  when=when||favoriteDrawWhen();
   state.tab="home";setNotice("");
   if(state.sessionState==="ORDERED"){
     setNotice("訂單進行中，先等這單送達。","warn");render();return null;
@@ -1470,13 +1559,21 @@ function orderFavorite(fav,when){
   state.platform="ubereats";
   var item=matchShopIn(fav.shop,REAL_CATALOG);
   pushMsg("user","直接點餐，幫我挑一餐");
+  var cons=emptyConstraints();
+  cons.targetMinutes=when.getHours()*60+when.getMinutes();
   if(!item){
-    doRecommendSpecified({status:"notfound",name:fav.shop},emptyConstraints());
+    doRecommendSpecified({status:"notfound",name:fav.shop},cons);
     render();scrollChat();return "notfound";
   }
-  var open=isOpen(item,when);
-  var resolved={status:open===true?"ok":open===false?"closed":"unverified",item:item};
-  doRecommendSpecified(resolved,emptyConstraints());
+  var st=favoriteStatus(fav,when);
+  if(st.kind==="soon"){
+    state.pending={candidates:[],constraints:cons,excludedIds:[],specifiedClosed:true};
+    state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
+    pushMsg("assistant",item.shop+"快開了，"+fmtMin(st.next.openMinutes)+" 開，還不能訂。等它開門再點，要換一家，還是先算了？");
+    render();scrollChat();return "soon";
+  }
+  var resolved={status:st.kind==="open"?"ok":st.kind==="closed"?"closed":"unverified",item:item};
+  doRecommendSpecified(resolved,cons);
   render();scrollChat();
   return resolved.status;
 }
@@ -1713,7 +1810,7 @@ function orderHtml(){
   return h+"</div></section>";
 }
 
-function alarmsHtml(){
+function alarmsHtml(when){
   var h='<div class="sound-wrap">'+soundHtml()+noticeHtml()+'</div>';
   h+='<section class="block"><div class="section-head"><h2>用餐鬧鐘</h2></div><ul class="alarm-list">';
   h+=state.alarms.map(function(a){
@@ -1729,13 +1826,31 @@ function alarmsHtml(){
   h+='<section class="block" aria-label="訂餐幫手"><div class="card">'+
      '<div class="section-head" style="margin-bottom:.25rem"><h3>訂餐幫手</h3></div>'+
      '<p class="small dim" style="margin:0">從你的常訂清單抽一家</p>';
-  var drawnFav=drawnFavorite();
-  if(drawnFav){
-    h+='<p class="black" style="margin:.75rem 0 0">'+esc(drawnFav.shop)+" · "+esc(drawnFav.item)+'</p>'+
-       '<div class="chips"><button type="button" class="btn-soft" data-action="draw-fav">再抽一次</button>'+
-       '<button type="button" class="btn-accent" data-action="fav-order">🍙 直接點餐</button></div>';
-  }else{
+  var drawAt=when||favoriteDrawWhen();
+  if(state.favDrawing){
+    var cycling=state.favorites.filter(function(f){return f.id===state.favDrawDisplayId;})[0];
+    h+='<p class="black" style="margin:.75rem 0 0">今天吃什麼好呢？</p>'+
+       '<p class="black" style="margin:.35rem 0 0" aria-live="polite">'+esc(cycling?cycling.shop+" · "+cycling.item:"抽取中…")+'</p>'+
+       '<div class="chips"><button type="button" class="btn-soft" data-action="draw-fav" disabled>抽取中…</button></div>';
+  }else if(!state.favorites.length){
     h+='<p class="small dim" style="margin:.75rem 0 0">還沒有常訂，先加一家吧。</p>';
+  }else if(!favoriteDrawPool(drawAt).length){
+    state.drawnFavId=null;
+    h+='<p class="black" style="margin:.75rem 0 0">今天吃什麼好呢？</p>'+
+       '<p class="small dim" style="margin:.35rem 0 0">'+esc(allFavoritesClosedMessage(drawAt))+'</p>'+
+       '<div class="chips"><button type="button" class="btn-soft" data-action="draw-fav">再抽一次</button></div>';
+  }else{
+    var drawnFav=state.drawnFavId!=null?ensureDrawnFavorite(drawAt):null;
+    if(drawnFav){
+      var drawnStatus=favoriteStatus(drawnFav,drawAt);
+      h+='<p class="black" style="margin:.75rem 0 0">'+esc(drawnFav.shop)+" · "+esc(drawnFav.item)+'</p>'+
+         '<p class="small dim" style="margin:.15rem 0 0">'+(drawnStatus.kind==="soon"?"快開了，"+fmtMin(drawnStatus.next.openMinutes)+" 開":"營業中")+'</p>'+
+         '<div class="chips"><button type="button" class="btn-soft" data-action="draw-fav">再抽一次</button>'+
+         '<button type="button" class="btn-accent" data-action="fav-order">🍙 直接點餐</button></div>';
+    }else{
+      h+='<p class="black" style="margin:.75rem 0 0">今天吃什麼好呢？</p>'+
+         '<div class="chips"><button type="button" class="btn-accent" data-action="draw-fav">幫我決定</button></div>';
+    }
   }
   h+="</div></section>";
   /* 常訂清單（獨立區塊，與訂餐幫手分開） */
@@ -2120,7 +2235,8 @@ function runVerification(){
     session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,tab:state.tab,msgLen:state.messages.length,
     last:state.lastConstraints,notice:state.notice,noticeKind:state.noticeKind};
   state.favorites=defaultFavorites();state.favSeq=7;state.drawnFavId=1;state.favForm=null;state.order=null;
-  var favHtml=alarmsHtml();
+  var favNoon=new Date(2026,11,18,12,0); /* 週五中午，21Plus 營業中 */
+  var favHtml=alarmsHtml(favNoon);
   var favUiOk=favHtml.indexOf("訂餐幫手")>=0&&favHtml.indexOf("＋ 加常訂")>=0
     &&favHtml.indexOf('aria-label="訂餐幫手"')>=0&&favHtml.indexOf('aria-label="常訂清單"')>favHtml.indexOf('aria-label="訂餐幫手"')
     &&favHtml.indexOf("</div></section>",favHtml.indexOf('aria-label="訂餐幫手"'))<favHtml.indexOf('aria-label="常訂清單"')
@@ -2131,8 +2247,23 @@ function runVerification(){
     &&state.favorites.length===7&&state.favorites.map(function(f){return f.count;}).join(",")==="7,5,4,3,3,2,2"
     &&favHtml.indexOf("Uber Eats 常訂 7 次")>=0&&favHtml.indexOf("肯德基KFC 中壢環中東二店")>=0
     &&favHtml.split("複製訊息").length-1===7&&favHtml.split("編輯").length-1===7&&favHtml.split("刪除").length-1===7;
+  /* 還沒抽：今天吃什麼好呢？＋幫我決定；抽取中只輪播可抽池、停下才顯示直接點餐 */
+  state.drawnFavId=null;
+  var favInitHtml=alarmsHtml(favNoon);
+  var favAnimOk=favInitHtml.indexOf("從你的常訂清單抽一家")>=0
+    &&favInitHtml.indexOf("今天吃什麼好呢？")>=0&&favInitHtml.indexOf("幫我決定")>=0
+    &&favInitHtml.indexOf("🍙 直接點餐")<0;
+  state.favDrawing=true;state.favDrawDisplayId=3;
+  var favDrawingHtml=alarmsHtml(favNoon);
+  favAnimOk=favAnimOk&&favDrawingHtml.indexOf("今天吃什麼好呢？")>=0
+    &&favDrawingHtml.indexOf("すき家 SUKIYA 中壢中原店")>=0
+    &&favDrawingHtml.indexOf("抽取中…")>=0&&favDrawingHtml.indexOf("🍙 直接點餐")<0
+    &&FAV_DRAW_DELAYS.reduce(function(a,b){return a+b;},0)>=900
+    &&FAV_DRAW_DELAYS.reduce(function(a,b){return a+b;},0)<=1200
+    &&FAV_DRAW_DELAYS[FAV_DRAW_DELAYS.length-1]>FAV_DRAW_DELAYS[0];
+  state.favDrawing=false;state.favDrawDisplayId=null;state.drawnFavId=1;
   var drawOk=true,prevDrawn=state.drawnFavId;
-  for(var di=0;di<12;di++){var df=drawFavorite();if(!df||df.id===prevDrawn){drawOk=false;break;}prevDrawn=df.id;}
+  for(var di=0;di<12;di++){var df=drawFavorite(favNoon);if(!df||df.id===prevDrawn){drawOk=false;break;}prevDrawn=df.id;}
   state.favForm={mode:"add",shop:"",item:""};
   var addedFav=saveFavorite("測試常訂店","測試餐點");
   var crudOk=!!addedFav&&state.favorites.length===8&&!state.favForm;
@@ -2155,12 +2286,43 @@ function runVerification(){
   var favClosedStatus=orderFavorite(plusFav,new Date(2026,11,18,23,0));
   favOrderOk=favOrderOk&&favClosedStatus==="closed"&&lastMsg().indexOf("現在休息")>=0
     &&chipsForState().join(",")==="換一家,算了";
+  /* 抽一家只抽該時段有營業或 60 分鐘內快開：週五 10:30 MRK 16:00 才開不抽，21Plus 11:00 快開 */
+  var fav1030=new Date(2026,11,18,10,30);
+  var soonOk=favoriteStatus(plusFav,fav1030).kind==="soon"
+    &&favoriteStatus(state.favorites[4],fav1030).kind==="closed"
+    &&favoriteDrawPool(fav1030).every(function(f){return f.id!==5;})
+    &&favoriteDrawPool(fav1030).some(function(f){return f.id===1;});
+  state.drawnFavId=5; /* 目前抽到休息中的 MRK，再抽要換掉 */
+  for(var si=0;si<12;si++){
+    var sf=drawFavorite(fav1030);
+    if(!sf||sf.id===5||["open","soon"].indexOf(favoriteStatus(sf,fav1030).kind)<0){soonOk=false;break;}
+  }
+  state.drawnFavId=1;
+  var soonHtml=alarmsHtml(fav1030);
+  soonOk=soonOk&&soonHtml.indexOf("快開了，11:00 開")>=0;
+  var favSoonStatus=orderFavorite(plusFav,fav1030);
+  soonOk=soonOk&&favSoonStatus==="soon"&&lastMsg().indexOf("快開了，11:00 開，還不能訂")>=0
+    &&!!state.pending&&state.pending.candidates.length===0&&chipsForState().join(",")==="換一家,算了";
+  /* 目標時段抽取：推薦早餐用 08:00 篩，只抽 8 點有營業/快開的常訂 */
+  state.lastConstraints=extractConstraints("推薦早餐");state.pending=null;
+  var targetDraw=drawFavorite();
+  soonOk=soonOk&&favoriteDrawWhen().getHours()===8&&!!targetDraw
+    &&["open","soon"].indexOf(favoriteStatus(targetDraw,new Date(2026,11,18,8,0)).kind)>=0;
+  /* 全部休息又非快開：明說現在常訂都休息、最早開的是哪家幾點，不抽 */
+  state.favorites=[defaultFavorites()[0],defaultFavorites()[6]];state.drawnFavId=1;
+  var fav2300=new Date(2026,11,18,23,0);
+  var allClosedDraw=drawFavorite(fav2300);
+  var allClosedHtml=alarmsHtml(fav2300);
+  soonOk=soonOk&&allClosedDraw===null&&state.drawnFavId===null
+    &&allFavoritesClosedMessage(fav2300)==="現在常訂都休息，最早開的是肯德基KFC 中壢環中東二店，明天 10:30 開。"
+    &&allClosedHtml.indexOf("現在常訂都休息，最早開的是肯德基KFC 中壢環中東二店，明天 10:30 開。")>=0;
+  state.favorites=defaultFavorites();
   state.favorites=svFav.favorites;state.favSeq=svFav.favSeq;state.drawnFavId=svFav.drawnFavId;state.favForm=svFav.favForm;
   state.mode=svFav.mode;state.platform=svFav.platform;state.pending=svFav.pending;state.orderAccepted=svFav.accepted;
   state.offerGiveUp=svFav.giveUp;state.sessionState=svFav.session;state.quantity=svFav.qty;state.note=svFav.note;
   state.order=svFav.order;state.tab=svFav.tab;state.lastConstraints=svFav.last;state.notice=svFav.notice;state.noticeKind=svFav.noticeKind;
   state.messages.length=svFav.msgLen;clearTimeout(advanceTimer);
-  add("訂餐幫手：常訂清單",favUiOk&&drawOk&&crudOk&&favOrderOk,"鬧鐘分頁下方訂餐幫手與常訂清單為兩個獨立區塊（各自標題、明顯間隔，＋加常訂在常訂清單標題旁）；從常訂清單抽一家（再抽不重複上一家）、常訂 7 家次數與複製訊息/編輯/刪除；新增編輯刪除與複製綠字提示；模擬模式點直接點餐切真實平台 Uber Eats 推薦該店進好呀確認，休息明說給換一家/算了");
+  add("訂餐幫手：常訂清單",favUiOk&&favAnimOk&&drawOk&&crudOk&&favOrderOk&&soonOk,"鬧鐘分頁下方訂餐幫手與常訂清單為兩個獨立區塊（各自標題、明顯間隔，＋加常訂在常訂清單標題旁）；從你的常訂清單抽一家、今天吃什麼好呢？按幫我決定/再抽一次店名在可抽池快速輪播約 1 秒逐漸變慢停在抽中店家，停下才顯示再抽一次/直接點餐；只抽該時段有營業或 60 分鐘內快開的（顯示快開了幾點開、再抽不重複上一家、休息中不抽），全部休息明說現在常訂都休息與最早開的店家時間；常訂 7 家次數與複製訊息/編輯/刪除；新增編輯刪除與複製綠字提示；模擬模式點直接點餐切真實平台 Uber Eats 推薦該店進好呀確認，快開先提示幾點開不假裝可訂，休息明說給換一家/算了");
   /* 各時段推薦池：只推該時段有營業，休息/未查證不推 */
   var mealPoolsOk=REAL_CATALOG.length===48;
   var mealPoolDetail=[];
@@ -2321,8 +2483,8 @@ document.addEventListener("click",function(e){
     var a=state.alarms.filter(function(x){return x.id===Number(btn.getAttribute("data-id"));})[0];
     if(a){a.enabled=!a.enabled;render();}
   }
-  else if(action==="draw-fav"){drawFavorite();render();}
-  else if(action==="fav-order"){orderFavorite(drawnFavorite());}
+  else if(action==="draw-fav"){startDrawFavorite();}
+  else if(action==="fav-order"){if(!state.favDrawing)orderFavorite(drawnFavorite());}
   else if(action==="fav-add"){state.favForm={mode:"add",shop:"",item:""};render();
     var fs=document.getElementById("fav-shop");if(fs)fs.focus();}
   else if(action==="fav-edit"){
