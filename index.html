@@ -824,7 +824,7 @@ function handleUserText(raw){
   }
   if(/放寬預算/.test(text)){
     var base=state.pending?state.pending.constraints:emptyConstraints();
-    var c=mergeConstraints(base,{});c.budget=(c.budget||100)+50;
+    var c=mergeConstraints(base,{});c.budget=Math.max(c.budget||0,300);
     doRecommend(c,[],"預算放寬到 "+c.budget+" 元以內。");
     render();scrollChat();return;
   }
