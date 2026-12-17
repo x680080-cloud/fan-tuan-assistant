@@ -594,7 +594,7 @@ function freshState(keep){
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,offerGiveUp:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
     simTime:"now",simLoc:"dorm",simResult:"",simAsking:false,
-    mode:prev?prev.mode:"real",platform:prev?prev.platform:"ubereats",platformHandoff:null,
+    mode:prev?prev.mode:"real",platform:prev?prev.platform:"ubereats",
     prefs:keep&&prev?prev.prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
     checklist:{},verifyResults:null,demoStep:0
   };
@@ -671,7 +671,7 @@ function doRecommend(constraints,excludedIds,prefix){
 }
 function giveUpRecommendation(){
   /* 算了：只取消這次推薦/待確認，不動已下單訂單 */
-  state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.platformHandoff=null;
+  state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;
   state.quantity=1;state.note="";state.sessionState="IDLE";
   pushMsg("assistant",pick(["好，那先不訂。想吃的時候再叫我，我再幫你挑。","好，先不訂了。肚子餓再跟我說。","沒問題，這次先算了。想吃再找我。"]));
 }
@@ -680,7 +680,7 @@ function acceptRecommendation(){
   state.orderAccepted=true;state.offerGiveUp=false;
   var top=state.pending.candidates[0],total=totalOf(top,state.quantity);
   pushMsg("assistant","好，最後確認訂單："+top.shop+" "+top.item+" x"+state.quantity+"，"+accompanimentLabel(top)+"，總價 "+total+" 元"+(top.real?"（參考價，以平台為準）":"")+" "+
-    "，約 "+top.etaMinutes+" 分鐘送達。"+(state.mode==="real"?"按「確認訂單」整理內容，再回對話找麻糬。":"按「確認訂單」才下單。"));
+    "，約 "+top.etaMinutes+" 分鐘送達。按「確認訂單」才下單。");
 }
 function placeOrder(){
   var top=state.pending&&state.pending.candidates[0];if(!top)return;
@@ -693,40 +693,33 @@ function placeOrder(){
     pushMsg("assistant",top.shop+"現在休息了，我們換一間好嗎？"+nextOpenLabel(top)+"。");
     state.orderAccepted=false;return;
   }
-  if(state.mode==="real"){
-    /* 真實平台不真的下單：只整理交接清單，等麻糬在平台下單 */
-    clearTimeout(advanceTimer);
-    state.platformHandoff={shop:top.shop,item:top.item,itemId:top.id,quantity:state.quantity,
-      price:totalOf(top,state.quantity),drinkName:top.drinkName,noDrink:!!top.noDrink,noSoup:!!top.noSoup,
-      drinkIsSoup:isSoupName(top.drinkName),drinkHasTopping:top.drinkHasTopping,
-      sweetnessLabel:top.sweetnessLabel,etaMinutes:top.etaMinutes,note:state.note.trim(),platform:state.platform};
-    state.order=null;
-    state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";setNotice("");
-    pushMsg("assistant","好，訂單內容整理好了，還沒下單："+platformLabel()+"｜"+
-      top.shop+" "+top.item+" x"+state.quantity+"，總價約 "+state.platformHandoff.price+" 元（以平台為準）。回對話找麻糬，確認後幫你訂。");
-    return;
-  }
-  state.platformHandoff=null;
+  /* 真實平台與模擬模式都在網站內模擬完整訂餐流程，不真的串平台下單或付款 */
+  var isReal=state.mode==="real";
   state.orderSeq+=1;
   state.order={id:state.orderSeq,shop:top.shop,item:top.item,itemId:top.id,quantity:state.quantity,
     price:totalOf(top,state.quantity),drinkName:top.drinkName,noDrink:!!top.noDrink,noSoup:!!top.noSoup,drinkIsSoup:isSoupName(top.drinkName),drinkHasTopping:top.drinkHasTopping,
     sweetnessLabel:top.sweetnessLabel,etaMinutes:top.etaMinutes,note:state.note.trim(),
-    status:"SUBMITTED",platform:"sim",mode:"sim",
+    status:"SUBMITTED",platform:isReal?state.platform:"sim",platformLabel:isReal?platformLabel():"模擬模式",mode:state.mode,
     history:[{at:new Date(),label:"已送出"}],
     feedback:{done:false,drink:false,taste:false}};
   state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="ORDERED";setNotice("");
-  pushMsg("assistant","好，訂單內容整理好了：模擬模式｜"+
-    top.shop+" "+top.item+" x"+state.quantity+"，總價 "+state.order.price+" 元。"+STEP_MSG.SUBMITTED);
+  if(isReal){
+    pushMsg("assistant","好，訂單送出了："+state.order.platformLabel+"｜"+
+      top.shop+" "+top.item+" x"+state.quantity+"，總價約 "+state.order.price+" 元（以平台為準）。現在等待店家確認。");
+  }else{
+    pushMsg("assistant","好，訂單內容整理好了：模擬模式｜"+
+      top.shop+" "+top.item+" x"+state.quantity+"，總價 "+state.order.price+" 元。"+STEP_MSG.SUBMITTED);
+  }
   scheduleAdvance();
 }
 function switchMode(nextMode){
   state.mode=nextMode;
-  state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.drawn=null;state.platformHandoff=null;
+  state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.drawn=null;
   if(state.sessionState==="WAITING_CONFIRM")state.sessionState="IDLE";
 }
 function switchPlatform(nextPlatform){
   state.platform=nextPlatform;
-  state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.drawn=null;state.platformHandoff=null;
+  state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.drawn=null;
   if(state.sessionState==="WAITING_CONFIRM")state.sessionState="IDLE";
 }
 function scheduleAdvance(){
@@ -865,7 +858,6 @@ function handleUserText(raw){
   if(/已經吃過|我吃過了/.test(text)){pushMsg("assistant","原來已經吃過了，那我就不打擾你啦。");render();scrollChat();return;}
   if(/取消訂單|取消吧|不要訂了/.test(text)){
     if(state.order&&["SUBMITTED","ACCEPTED","PREPARING","READY","PICKED_UP"].indexOf(state.order.status)>=0)cancelOrder();
-    else if(state.platformHandoff){state.platformHandoff=null;pushMsg("assistant","好，這份訂單內容先取消，還沒下單。");}
     else pushMsg("assistant","現在沒有進行中的訂單喔。");
     render();scrollChat();return;
   }
@@ -1010,7 +1002,7 @@ function simulateReminder(simTime,simLoc){
   scrollChat();
 }
 function directOrder(drawnItem){
-  state.tab="home";setNotice("");state.platformHandoff=null;
+  state.tab="home";setNotice("");
   if(state.sessionState==="ORDERED"){
     setNotice("訂單進行中，先等這單送達。");render();return;
   }
@@ -1185,20 +1177,11 @@ function chatHtml(){
 function orderHtml(){
   var h='<section class="block" id="order-tracking" aria-label="訂單追蹤"><div class="section-head"><h2>訂單狀態</h2></div>';
   var o=state.order;
-  if(!o&&state.platformHandoff){
-    var hf=state.platformHandoff;
-    return h+'<div class="card"><div class="order-head"><div><p class="black" style="margin:0">'+esc(hf.shop)+" · "+esc(hf.item)+" x"+hf.quantity+"</p>"+
-      '<p class="small dim" style="margin:.25rem 0 0">'+esc(accompanimentLabel(hf))+" · 總價約 "+hf.price+" 元（以平台為準）</p></div>"+
-      '<span class="status-pill">還沒下單</span></div>'+
-      '<p class="small" style="margin-top:.75rem">訂單內容整理好了。回對話找麻糬，確認後幫你訂。</p>'+
-      (hf.note?'<p class="small dim">備註：'+esc(hf.note)+"</p>":"")+
-      '<div class="chips"><button type="button" class="chip" data-action="cancel-order" style="color:var(--danger);font-weight:900">取消訂單</button></div></div></section>';
-  }
   if(!o)return h+'<div class="card pad5 dim">還沒有訂單。</div></section>';
   var inProgress=ORDER_STEPS.indexOf(o.status)>=0&&o.status!=="DELIVERED";
   var pillCls=o.status==="DELIVERED"?"done":o.status==="CANCELLED"?"bad":"";
   h+='<div class="card"><div class="order-head"><div><p class="black" style="margin:0">'+esc(o.shop)+" · "+esc(o.item)+" x"+o.quantity+"</p>"+
-     '<p class="small dim" style="margin:.25rem 0 0">'+esc(accompanimentLabel(o))+" · 總價 "+o.price+" 元"+"</p></div>"+
+     '<p class="small dim" style="margin:.25rem 0 0">'+esc(o.platformLabel||"")+" · "+esc(accompanimentLabel(o))+" · 總價 "+(o.mode==="real"?"約 ":"")+o.price+" 元"+(o.mode==="real"?"（以平台為準）":"")+"</p></div>"+
      '<span class="status-pill '+pillCls+'">'+STEP_LABEL[o.status]+"</span></div>";
   if(o.status!=="CANCELLED"){
     var cur=ORDER_STEPS.indexOf(o.status);
@@ -1255,7 +1238,7 @@ function alarmsHtml(){
   return h;
 }
 function guideHtml(){
-  var steps=["按「直接點餐」，飯糰幫你挑","回「好呀」後，看最後確認訂單","按「確認訂單」，整理訂單內容","吃完回來告訴飯糰口味"];
+  var steps=["按「直接點餐」，飯糰幫你挑","回「好呀」後，看最後確認訂單","按「確認訂單」，訂單送出並追蹤進度","吃完回來告訴飯糰口味"];
   return'<ol class="guide">'+steps.map(function(s,i){
     return'<li><span class="n">'+(i+1)+"</span>"+esc(s)+"</li>";
   }).join("")+"</ol>"+
@@ -1327,7 +1310,7 @@ function demoHtml(){
 }
 var CHECKLIST=[
  ["alarm","智慧鬧鐘：到時間、在宿舍附近才提醒，同一餐不重複問"],
- ["dialogue","對話：回好呀後才出現最後確認訂單，確認一次才完成"],
+ ["dialogue","對話：回好呀後才出現最後確認訂單，確認一次才下單"],
  ["decision","決策：忌口不放寬，預算含外送費，休息中的店先避開"],
  ["choices","其他選擇可以選這家，推薦資料單行顯示"],
  ["order","訂單：取餐前可取消，取餐後不能取消"],
@@ -1383,8 +1366,8 @@ function runVerification(){
   var sukiyaScored=scoreItem(sukiya[0],prefs);
   add("湯品不標甜度與評分",sukiyaScored.sweetnessLabel===""&&recommendText(sukiyaScored).indexOf("附味噌湯")>=0&&recommendText(sukiyaScored).indexOf("味噌湯（微糖）")<0&&ratingText(sukiyaScored)==="平台 ★4.8/5 · Google ★3.7/5","味噌湯不標甜度，SUKIYA 平台 4.8 Google 3.7");
   add("對話：評分省略未查到",ratingText({rating:4.8,googleRating:null}).indexOf("未查到")<0&&ratingText({rating:null,googleRating:null})==="","評分未查到就省略");
-  var sv={mode:state.mode,platform:state.platform,pending:state.pending,accepted:state.orderAccepted,giveUp:state.offerGiveUp,session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,handoff:state.platformHandoff,drawn:state.drawn,seq:state.orderSeq,msgLen:state.messages.length,tab:state.tab};
-  state.mode="sim";state.platform="ubereats";state.order=null;state.platformHandoff=null;state.quantity=1;state.note="";
+  var sv={mode:state.mode,platform:state.platform,pending:state.pending,accepted:state.orderAccepted,giveUp:state.offerGiveUp,session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,drawn:state.drawn,seq:state.orderSeq,msgLen:state.messages.length,tab:state.tab};
+  state.mode="sim";state.platform="ubereats";state.order=null;state.quantity=1;state.note="";
   var simTop=scoreItem(SIM_CATALOG[0],prefs);simTop.hours={h:"24",label:"24 小時營業"};
   state.pending={candidates:[simTop],constraints:emptyConstraints(),excludedIds:[]};state.orderAccepted=true;state.sessionState="WAITING_CONFIRM";
   placeOrder();
@@ -1392,15 +1375,32 @@ function runVerification(){
   cancelOrder();clearTimeout(advanceTimer);
   simOrderOk=simOrderOk&&state.order.status==="CANCELLED";
   switchMode("real");
-  var modeClearOk=state.mode==="real"&&!state.pending&&!state.platformHandoff;
+  var modeClearOk=state.mode==="real"&&!state.pending;
+  /* 真實平台在網站內模擬完整流程：送出→接單→製作→完成→取餐前可取消 */
   state.order=null;state.pending={candidates:[sukiyaScored],constraints:emptyConstraints(),excludedIds:[]};state.orderAccepted=true;state.sessionState="WAITING_CONFIRM";
   placeOrder();
-  var lastMsg=state.messages[state.messages.length-1].text,handoffHtml=orderHtml();
-  var realNoOrderOk=!state.order&&!!state.platformHandoff&&lastMsg.indexOf("還沒下單")>=0&&lastMsg.indexOf("回對話找麻糬")>=0&&handoffHtml.indexOf("還沒下單")>=0&&handoffHtml.indexOf("配送中")<0&&handoffHtml.indexOf("外送員取餐")<0;
+  var realMsg=state.messages[state.messages.length-1].text,realHtml=orderHtml();
+  var realFlowOk=!!state.order&&state.order.mode==="real"&&state.order.platformLabel==="Uber Eats"&&state.order.status==="SUBMITTED"&&state.sessionState==="ORDERED"
+    &&realMsg.indexOf("訂單送出了")>=0
+    &&realHtml.indexOf("已送出")>=0&&realHtml.indexOf("取消訂單")>=0&&realHtml.indexOf("外送員取餐前都能取消")>=0;
+  advanceOrder("ACCEPTED");advanceOrder("PREPARING");advanceOrder("READY");
+  realFlowOk=realFlowOk&&state.order.status==="READY"&&chipsForState().indexOf("取消訂單")>=0;
+  cancelOrder();clearTimeout(advanceTimer);
+  realFlowOk=realFlowOk&&state.order.status==="CANCELLED";
+  /* 再一單跑到取餐後不可取消、送達進回饋 */
+  state.order=null;state.pending={candidates:[sukiyaScored],constraints:emptyConstraints(),excludedIds:[]};state.orderAccepted=true;state.sessionState="WAITING_CONFIRM";
+  placeOrder();
+  advanceOrder("ACCEPTED");advanceOrder("PREPARING");advanceOrder("READY");advanceOrder("PICKED_UP");
+  var pickedHtml=orderHtml();
+  cancelOrder();
+  realFlowOk=realFlowOk&&state.order.status==="PICKED_UP"&&chipsForState().indexOf("取消訂單")<0
+    &&pickedHtml.indexOf("外送員已取餐，不能取消訂單")>=0;
+  advanceOrder("DELIVERED");clearTimeout(advanceTimer);
+  realFlowOk=realFlowOk&&state.order.status==="DELIVERED"&&state.sessionState==="EATING"&&chipsForState().indexOf("吃完了")>=0;
   switchMode("sim");
-  modeClearOk=modeClearOk&&state.mode==="sim"&&!state.pending&&!state.platformHandoff;
-  state.mode=sv.mode;state.platform=sv.platform;state.pending=sv.pending;state.orderAccepted=sv.accepted;state.offerGiveUp=sv.giveUp;state.sessionState=sv.session;state.quantity=sv.qty;state.note=sv.note;state.order=sv.order;state.platformHandoff=sv.handoff;state.drawn=sv.drawn;state.orderSeq=sv.seq;state.tab=sv.tab;state.messages.length=sv.msgLen;clearTimeout(advanceTimer);
-  add("真實平台不真的下單",simOrderOk&&realNoOrderOk&&modeClearOk,"模擬模式跑模擬追蹤可取消；真實模式只整理交接清單、還沒下單，回對話找麻糬；切換模式清推薦");
+  modeClearOk=modeClearOk&&state.mode==="sim"&&!state.pending;
+  state.mode=sv.mode;state.platform=sv.platform;state.pending=sv.pending;state.orderAccepted=sv.accepted;state.offerGiveUp=sv.giveUp;state.sessionState=sv.session;state.quantity=sv.qty;state.note=sv.note;state.order=sv.order;state.drawn=sv.drawn;state.orderSeq=sv.seq;state.tab=sv.tab;state.messages.length=sv.msgLen;clearTimeout(advanceTimer);
+  add("真實平台模擬完整流程",simOrderOk&&realFlowOk&&modeClearOk,"真實平台確認後模擬送出→接單→製作→完成→取餐→送達→回饋，取餐前可取消、取餐後不可取消；模擬模式維持模擬追蹤；切換模式清推薦");
   var cAcc=mergeConstraints(extractConstraints("想吃辣的，200元以內"),extractConstraints("不要飲料"));
   add("對話：條件累積",cAcc.spicy===true&&cAcc.budget===200&&cAcc.noDrink,"辣、預算、不要飲料不遺失");
   var savedPending=state.pending,savedAccepted=state.orderAccepted,savedGiveUp=state.offerGiveUp,savedSession=state.sessionState,savedQty=state.quantity,savedNote=state.note,savedMsgLen=state.messages.length;
