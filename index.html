@@ -1,0 +1,1221 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="飯糰小助理：提醒用餐時間，幫你決定吃什麼，整理訂餐清單。" />
+    <link rel="icon" href="data:," />
+    <title>飯糰小助理</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fff8f3;
+        --surface: #ffffff;
+        --surface-alt: #fff1e8;
+        --text: #1e2b26;
+        --dim: #6d7a72;
+        --border: #f0ddd2;
+        --accent: #ff6b4a;
+        --on-accent: #ffffff;
+        --nori: #1e2b26;
+        --sakura: #ffc2d1;
+        --matcha: #7fb069;
+        --danger: #d64541;
+        --radius: 20px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14201b;
+          --surface: #1e2f28;
+          --surface-alt: #273b32;
+          --text: #f5efe6;
+          --dim: #a8b8ae;
+          --border: #33473d;
+          --accent: #ff8266;
+          --on-accent: #2a1408;
+          --nori: #0e1713;
+          --sakura: #e58aa5;
+          --matcha: #95c47f;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, summary, input:not([type="checkbox"]) { min-height: 2.25rem; font: inherit; }
+      button { cursor: pointer; border: 0; background: none; color: inherit; }
+      button:disabled { opacity: .45; cursor: default; }
+      main { max-width: 42rem; margin: 0 auto; padding: 0 1rem 4rem; }
+      .pop-in { animation: pop-in .3s ease-out both; }
+      @keyframes pop-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+      @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(1deg); } }
+      @keyframes wiggle { 0%,100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+      @keyframes steam { 0% { opacity: 0; transform: translateY(4px) scaleY(.7); } 40% { opacity: .85; } 100% { opacity: 0; transform: translateY(-12px) scaleY(1.15); } }
+      .mascot-bob { animation: bob 3.2s ease-in-out infinite; transform-origin: 50% 85%; }
+      .mascot-wiggle { animation: wiggle .45s ease-in-out infinite; transform-origin: 50% 85%; }
+      .steam-line { animation: steam 2.2s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .mascot-bob, .mascot-wiggle, .steam-line, .pop-in { animation: none; }
+      }
+      .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 1rem; }
+      .hero .date { font-size: .875rem; font-weight: 700; color: var(--dim); margin: 0; }
+      .hero h1 { font-size: 1.125rem; font-weight: 700; color: var(--dim); margin: .25rem 0 0; }
+      .hero h1.big { font-size: 1.875rem; font-weight: 900; color: var(--text); }
+      .countdown { font-size: 2.25rem; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 0; line-height: 1.2; }
+      .hero .sub { font-size: .875rem; color: var(--dim); margin: .25rem 0 0; }
+      .notice { margin-top: .75rem; background: var(--matcha); color: #fff; font-size: .875rem; font-weight: 700; padding: .375rem 1rem; border-radius: 999px; }
+      .direct-btn {
+        margin-top: 1.25rem; width: 100%; max-width: 24rem;
+        background: var(--accent); color: var(--on-accent);
+        font-size: 1.25rem; font-weight: 900; padding: 1rem 1.5rem; border-radius: 999px;
+        box-shadow: 0 10px 24px rgba(255, 107, 74, .35);
+      }
+      .direct-hint { margin-top: .5rem; font-size: .75rem; font-weight: 700; color: var(--dim); }
+      nav.tabs {
+        margin: 1.5rem auto 0; max-width: 24rem; display: grid; grid-template-columns: repeat(3, 1fr);
+        gap: .25rem; background: var(--surface); padding: .25rem; border-radius: 999px;
+        box-shadow: inset 0 0 0 1px var(--border);
+      }
+      nav.tabs button { border-radius: 999px; padding: .5rem 1rem; font-size: .875rem; font-weight: 900; color: var(--dim); }
+      nav.tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+      section.block { margin-top: 1.5rem; scroll-margin-top: 1.5rem; }
+      .section-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+      .section-head h2 { font-size: 1.25rem; font-weight: 900; margin: 0; }
+      .state-pill { background: var(--surface-alt); border-radius: 999px; padding: .25rem .75rem; font-size: .75rem; font-weight: 900; }
+      .card { background: var(--surface); border-radius: var(--radius); padding: 1rem; }
+      .card.pad5 { padding: 1.25rem; }
+      .dim { color: var(--dim); }
+      .small { font-size: .875rem; }
+      .bold { font-weight: 700; }
+      .black { font-weight: 900; }
+      .chat-log { max-height: 20rem; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; padding-right: .25rem; }
+      .chat-empty { text-align: center; font-size: .875rem; color: var(--dim); padding: 1.5rem 0; margin: 0; }
+      .msg-row { display: flex; }
+      .msg-row.user { justify-content: flex-end; }
+      .msg { max-width: 85%; border-radius: 1rem; padding: .625rem 1rem; font-size: .875rem; line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
+      .msg.assistant { background: var(--surface-alt); }
+      .msg.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+      .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+      .chip { background: var(--bg); border-radius: 999px; padding: .5rem 1rem; font-size: .875rem; font-weight: 700; box-shadow: inset 0 0 0 1px var(--border); }
+      .chat-form { display: flex; gap: .5rem; margin-top: .75rem; }
+      .chat-form input, .text-input {
+        flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+        border-radius: 999px; padding: .625rem 1rem;
+      }
+      .btn-accent { background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: .625rem 1.25rem; font-weight: 900; white-space: nowrap; }
+      .btn-soft { background: var(--surface-alt); border-radius: 999px; padding: .5rem 1rem; font-size: .875rem; font-weight: 700; }
+      .reset-link { margin-top: .5rem; font-size: .75rem; font-weight: 700; color: var(--dim); text-decoration: underline; padding: .25rem 0; min-height: 2rem; }
+      .candidate { border-radius: 1rem; padding: 1rem; background: var(--bg); list-style: none; }
+      .candidate.top { background: var(--surface-alt); box-shadow: inset 0 0 0 2px var(--accent); }
+      .candidate .row { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+      .rating-pill { flex-shrink: 0; background: var(--nori); color: #f5efe6; border-radius: 999px; padding: .25rem .75rem; font-size: .875rem; font-weight: 900; }
+      .candidate p { margin: 0; }
+      .candidate details, details.plain { margin-top: .5rem; }
+      .candidate summary, details.plain summary { cursor: pointer; font-size: .875rem; font-weight: 700; color: var(--dim); padding: .375rem 0; }
+      .bar-row { display: flex; align-items: center; gap: .5rem; font-size: .75rem; margin-top: .25rem; }
+      .bar-row .lab { width: 2rem; flex-shrink: 0; font-weight: 700; color: var(--dim); }
+      .bar-track { flex: 1; height: .5rem; border-radius: 999px; background: var(--border); overflow: hidden; }
+      .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+      .bar-row .val { width: 3rem; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
+      ul.plain { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+      .sheet { margin-top: 1rem; border: 2px dashed var(--sakura); border-radius: 1rem; padding: 1rem; scroll-margin-top: 1.5rem; }
+      .sheet h3, .card h3 { margin: 0; font-weight: 900; }
+      .sheet dl { margin: .5rem 0 0; font-size: .875rem; display: flex; flex-direction: column; gap: .25rem; }
+      .sheet dl div { display: flex; justify-content: space-between; gap: 1rem; }
+      .sheet dt { color: var(--dim); } .sheet dd { margin: 0; font-weight: 700; text-align: right; }
+      .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: .75rem; }
+      @media (max-width: 420px) { .sheet-grid { grid-template-columns: 1fr; } }
+      .qty-row { display: flex; align-items: center; gap: .5rem; margin-top: .25rem; }
+      .qty-btn { width: 2.5rem; height: 2.5rem; border-radius: 999px; background: var(--surface-alt); font-weight: 900; font-size: 1.125rem; }
+      .qty-num { width: 2rem; text-align: center; font-size: 1.125rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+      .sheet .note-input { width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: .75rem; padding: .625rem .75rem; margin-top: .25rem; }
+      .total { font-size: 1.125rem; font-weight: 900; margin: .75rem 0 0; }
+      .sheet .actions { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; }
+      .order-btn { width: 100%; background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: .875rem 1.5rem; font-size: 1.125rem; font-weight: 900; white-space: nowrap; }
+      .copy-btn { width: 100%; background: var(--surface-alt); border-radius: 999px; padding: .625rem 1.25rem; font-weight: 700; }
+      .order-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+      .status-pill { border-radius: 999px; padding: .25rem .75rem; font-size: .875rem; font-weight: 900; background: var(--sakura); color: #5b2436; }
+      .status-pill.done { background: var(--matcha); color: #fff; }
+      .status-pill.bad { background: var(--danger); color: #fff; }
+      ol.steps { display: flex; align-items: flex-start; list-style: none; margin: 1.25rem 0 0; padding: 0; }
+      ol.steps li { display: flex; align-items: flex-start; flex: 1; }
+      ol.steps li:last-child { flex: none; }
+      .step-dot { display: flex; flex-direction: column; align-items: center; }
+      .step-dot .dot { width: 2.25rem; height: 2.25rem; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: .875rem; font-weight: 900; background: var(--surface-alt); color: var(--dim); }
+      .step-dot.done .dot { background: var(--accent); color: var(--on-accent); }
+      .step-dot .lab { margin-top: .25rem; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+      .step-line { flex: 1; height: .25rem; border-radius: 999px; background: var(--border); margin: 1rem .25rem 0; }
+      .step-line.done { background: var(--accent); }
+      .banner { margin-top: 1.25rem; background: var(--nori); color: #f5efe6; border-radius: var(--radius); padding: 1.25rem; }
+      .banner h2 { margin: 0; font-size: 1.25rem; font-weight: 900; }
+      .banner p { margin: .25rem 0 0; font-size: .875rem; opacity: .85; }
+      .banner .row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+      .banner .ghost { border: 1px solid rgba(255,255,255,.4); color: #f5efe6; border-radius: 999px; padding: .625rem 1.25rem; font-weight: 700; }
+      .alarm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .625rem; }
+      .alarm-item { background: var(--surface); border-radius: var(--radius); padding: 1rem; display: flex; align-items: center; gap: .75rem; }
+      .alarm-item .grow { flex: 1; min-width: 0; }
+      .alarm-item p { margin: 0; }
+      .meal-dot { width: .75rem; height: .75rem; border-radius: 999px; flex-shrink: 0; }
+      .tag { flex-shrink: 0; border-radius: 999px; padding: .25rem .625rem; font-size: .75rem; font-weight: 900; background: var(--surface-alt); }
+      .tag.eaten { background: var(--matcha); color: #fff; }
+      .switch { position: relative; width: 3.25rem; height: 2rem; border-radius: 999px; background: var(--border); flex-shrink: 0; transition: background .2s; }
+      .switch::after { content: ""; position: absolute; top: .25rem; left: .25rem; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: #fff; transition: transform .2s; }
+      .switch[aria-checked="true"] { background: var(--matcha); }
+      .switch[aria-checked="true"]::after { transform: translateX(1.25rem); }
+      input[type="time"], select { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: .75rem; padding: .5rem .625rem; }
+      .panel { background: var(--surface); border-radius: var(--radius); overflow: hidden; margin-top: .625rem; }
+      .panel > button.head { width: 100%; display: flex; align-items: center; gap: .75rem; text-align: left; padding: 1rem 1.25rem; }
+      .panel .head .grow { flex: 1; min-width: 0; }
+      .panel .head .t { display: block; font-weight: 900; }
+      .panel .head .d { display: block; font-size: .875rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .panel .body { padding: 0 1.25rem 1.25rem; }
+      ol.guide { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .625rem; }
+      ol.guide li { display: flex; align-items: center; gap: .75rem; font-weight: 700; }
+      ol.guide .n { width: 1.75rem; height: 1.75rem; flex-shrink: 0; border-radius: 999px; background: var(--surface-alt); display: flex; align-items: center; justify-content: center; font-size: .875rem; font-weight: 900; }
+      .note-box { margin-top: 1rem; background: var(--surface-alt); border-radius: 1rem; padding: .75rem 1rem; font-size: .875rem; color: var(--dim); }
+      .demo-nums { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: 1rem; }
+      .demo-nums button { width: 2.25rem; height: 2.25rem; border-radius: 999px; font-weight: 900; background: var(--surface-alt); color: var(--dim); }
+      .demo-nums button.done { background: var(--matcha); color: #fff; }
+      .demo-nums button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+      .sys-pill { background: var(--nori); color: #f5efe6; border-radius: 999px; padding: .125rem .75rem; font-size: .75rem; font-weight: 900; }
+      .sys-msg { background: var(--bg); border-radius: 1rem; padding: .625rem 1rem; font-size: .875rem; color: var(--dim); margin: 0; }
+      pre.data { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--nori); color: #f5efe6; border-radius: 1rem; padding: 1rem; font-size: .75rem; line-height: 1.7; margin: .5rem 0 0; }
+      .loc-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+      .loc-chips button { border-radius: 999px; padding: .5rem 1rem; font-size: .875rem; font-weight: 700; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+      .loc-chips button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+      .habit-grid { display: grid; gap: 1rem; margin-top: 1rem; }
+      @media (min-width: 560px) { .habit-grid { grid-template-columns: 1fr 1fr; } }
+      .habit-grid label { display: block; font-size: .875rem; font-weight: 700; margin-bottom: .375rem; }
+      .habit-grid select { width: 100%; }
+      footer { margin-top: 2.5rem; text-align: center; font-size: .75rem; color: var(--dim); line-height: 1.9; }
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script>
+      "use strict";
+      // ---------- 模擬餐點目錄（65 筆，固定公式產生） ----------
+      var SHOPS = ["巷口便當","阿嬤滷肉飯","老王牛肉麵","小林雞腿飯","海味丼飯屋","麵屋一徹","健康餐盒工坊","阿婆炒飯","鼎香鍋貼","咖哩小屋","涼麵大王","壽司郎外帶","沙拉日記","熱湯麵館","飯糰之家","義麵小館"];
+      var MAINS = [["雞腿便當","hot","rice",120],["滷肉飯加蛋","hot","rice",85],["牛肉麵","hot","noodle",160],["鮭魚丼飯","cold","rice",180],["豚骨拉麵","hot","noodle",170],["健康雞胸餐盒","room","rice",140],["蝦仁炒飯","hot","rice",110],["鍋貼十顆","hot","other",90],["雞肉咖哩飯","hot","rice",130],["麻醬涼麵","cold","noodle",75],["綜合壽司拼盤","cold","rice",190],["凱薩沙拉","cold","other",120],["酸辣湯麵","hot","noodle",100],["鮭魚飯糰套餐","room","rice",95],["番茄義大利麵","hot","noodle",150],["排骨飯","hot","rice",115],["乾拌麵","hot","noodle",80],["味噌湯烏龍麵","hot","noodle",125],["照燒雞丼","hot","rice",135],["蔬菜粥","hot","rice",70]];
+      var DRINKS = [["冬瓜茶",false],["古早味紅茶",false],["茉香綠茶",false],["四季春烏龍",false],["珍珠奶茶",true],["椰果紅茶",true],["布丁奶茶",true],["仙草奶茶",true]];
+      var PROMOS = [["",0],["滿百折10",10],["第二件半價",15],["新客折20",20],["免運費",12]];
+      var CATALOG = (function () {
+        var items = [], id = 1;
+        for (var s = 0; s < SHOPS.length; s++) {
+          for (var k = 0; k < 4; k++) {
+            var main = MAINS[(s * 4 + k * 5) % MAINS.length];
+            var drink = DRINKS[(s + k * 3) % DRINKS.length];
+            var promo = PROMOS[(s * 2 + k) % PROMOS.length];
+            var price = main[3] + ((s * 7 + k * 11) % 4) * 5 - 5;
+            var distanceM = 250 + ((s * 526 + k * 389) % 2600);
+            var rating = Math.min(5, Math.round((3.6 + ((s * 21 + k * 27) % 14) / 10) * 10) / 10);
+            items.push({
+              id: id++, shop: SHOPS[s], item: main[0], price: price, temp: main[1], type: main[2],
+              distanceM: distanceM, rating: rating, promo: promo[0], promoOff: promo[1],
+              etaMinutes: 8 + Math.round(distanceM / 220) + ((s + k) % 4),
+              drinkName: drink[0], drinkHasTopping: drink[1]
+            });
+          }
+        }
+        items.push({ id: id++, shop: "劉阿豪", item: "牛肉麵", price: 150, temp: "hot", type: "noodle",
+          distanceM: 600, rating: 4.8, promo: "今天送冬瓜茶", promoOff: 20, etaMinutes: 15,
+          drinkName: "冬瓜茶", drinkHasTopping: false });
+        return items;
+      })();
+
+      // ---------- 甜度與決策評分 ----------
+      var SWEETNESS_ORDER = ["no_sugar", "light", "half", "less", "normal"];
+      var SWEETNESS_LABEL = { no_sugar: "無糖", light: "微糖", half: "半糖", less: "少糖", normal: "全糖" };
+      function shiftSweetness(level, delta) {
+        var idx = SWEETNESS_ORDER.indexOf(level);
+        var next = Math.min(SWEETNESS_ORDER.length - 1, Math.max(0, idx + delta));
+        return SWEETNESS_ORDER[next];
+      }
+      function applySweetnessFeedback(prefs, drinkKind, direction) {
+        var delta = direction === "too_sweet" ? -1 : 1;
+        var changes = [];
+        function adjust(key, label) {
+          var before = prefs[key], after = shiftSweetness(before, delta);
+          if (after !== before) { prefs[key] = after; changes.push(label + "已為您調成" + SWEETNESS_LABEL[after]); }
+          else changes.push(delta < 0 ? label + "已經是無糖，不能再低了" : label + "已經是全糖，不能再高了");
+        }
+        if (drinkKind === "plain") { adjust("sweetnessPlain", "無料飲料"); adjust("sweetnessTopping", "有料飲料"); }
+        else adjust("sweetnessTopping", "有料飲料");
+        return changes.join("，");
+      }
+      function clamp01(v) { return Math.min(1, Math.max(0, v)); }
+      function scoreItem(item, prefs) {
+        var price = item.price > 0 ? item.price : 150;
+        var distanceM = Math.min(Math.max(item.distanceM, 0), 6000);
+        var rating = Math.min(Math.max(item.rating, 0), 5);
+        var priceScore = clamp01(1 - (price - 60) / 160) * 35;
+        var ratingScore = clamp01((rating - 3) / 2) * 25;
+        var distanceScore = clamp01(1 - distanceM / 3000) * 25;
+        var promoScore = clamp01(item.promoOff / 20) * 15;
+        var penalty = Math.min(20, Math.max(-5, prefs.penalties[String(item.id)] || 0));
+        var score = Math.round((priceScore + ratingScore + distanceScore + promoScore - penalty) * 10) / 10;
+        var sweetness = item.drinkHasTopping ? prefs.sweetnessTopping : prefs.sweetnessPlain;
+        var reasons = [];
+        if (price <= 100) reasons.push("只要 " + price + " 元");
+        if (rating >= 4.5) reasons.push("評價 " + rating.toFixed(1) + " 很高");
+        if (distanceM <= 800) reasons.push("距離近，約 " + item.etaMinutes + " 分鐘到");
+        if (item.promo) reasons.push("有促銷「" + item.promo + "」");
+        if (item.temp === "hot") reasons.push("熱食");
+        if (!reasons.length) reasons.push("綜合分數最高");
+        return {
+          id: item.id, shop: item.shop, item: item.item, price: price, temp: item.temp, type: item.type,
+          distanceM: distanceM, rating: rating, promo: item.promo, etaMinutes: item.etaMinutes,
+          drinkName: item.drinkName, drinkHasTopping: item.drinkHasTopping,
+          sweetnessLabel: SWEETNESS_LABEL[sweetness], score: score,
+          breakdown: {
+            price: Math.round(priceScore * 10) / 10, rating: Math.round(ratingScore * 10) / 10,
+            distance: Math.round(distanceScore * 10) / 10, promo: Math.round(promoScore * 10) / 10,
+            penalty: penalty
+          },
+          reasons: reasons
+        };
+      }
+      function passesHard(item, c) {
+        if (c.budget != null && item.price > c.budget) return false;
+        var hay = item.shop + item.item + item.drinkName;
+        if (c.excludeKeywords.some(function (kw) { return kw && hay.indexOf(kw) >= 0; })) return false;
+        if (c.maxMinutes != null && item.etaMinutes > c.maxMinutes) return false;
+        if (c.temp != null && item.temp !== c.temp) return false;
+        if (c.type === "rice_or_noodle" && item.type === "other") return false;
+        if ((c.type === "rice" || c.type === "noodle") && item.type !== c.type) return false;
+        if (c.keyword && hay.indexOf(c.keyword) < 0) return false;
+        return true;
+      }
+      function recommend(constraints, prefs, excludeIds) {
+        var applied = Object.assign({}, constraints);
+        var relaxed = [];
+        var pool = CATALOG.filter(function (i) { return excludeIds.indexOf(i.id) < 0; });
+        var usable = pool.length ? pool : CATALOG;
+        var matched = usable.filter(function (i) { return passesHard(i, applied); });
+        var steps = [["maxMinutes","送達時間"],["budget","預算"],["keyword","指定品項"],["type","飯/麵類型"],["temp","熱食/冷食"]];
+        for (var s = 0; s < steps.length; s++) {
+          if (matched.length) break;
+          if (applied[steps[s][0]] == null) continue;
+          applied[steps[s][0]] = null;
+          relaxed.push(steps[s][1]);
+          matched = usable.filter(function (i) { return passesHard(i, applied); });
+        }
+        var allExcluded = matched.length === 0 && applied.excludeKeywords.length > 0;
+        if (!matched.length && !allExcluded) matched = usable;
+        var candidates = matched.map(function (i) { return scoreItem(i, prefs); })
+          .sort(function (a, b) { return b.score - a.score || a.id - b.id; }).slice(0, 5);
+        return { candidates: candidates, relaxed: relaxed, totalMatched: matched.length, allExcluded: allExcluded };
+      }
+
+      // ---------- 對話意圖解析（規則式） ----------
+      var KEYWORDS = ["冬瓜茶","珍珠奶茶","牛肉麵","拉麵","便當","滷肉飯","丼飯","炒飯","咖哩","壽司","沙拉","鍋貼","涼麵","義大利麵","飯糰","粥","雞腿"];
+      function emptyConstraints() {
+        return { budget: null, maxMinutes: null, temp: null, type: null, keyword: null, excludeKeywords: [] };
+      }
+      function extractConstraints(text) {
+        var c = emptyConstraints();
+        var bm = text.match(/(\d{2,4})\s*(元|塊)?\s*(以內|以下|內|左右)?/);
+        if (bm && /(元|塊|預算|以內|以下)/.test(text)) {
+          var v = Number(bm[1]); if (v >= 30 && v <= 2000) c.budget = v;
+        }
+        var mm = text.match(/(\d{1,3})\s*分鐘/);
+        if (mm) { var mv = Number(mm[1]); if (mv >= 3 && mv <= 120) c.maxMinutes = mv; }
+        if (/熱/.test(text)) c.temp = "hot";
+        else if (/冷|涼/.test(text)) c.temp = "cold";
+        if (/飯/.test(text) && /麵/.test(text)) c.type = "rice_or_noodle";
+        else if (/麵/.test(text)) c.type = "noodle";
+        else if (/飯/.test(text)) c.type = "rice";
+        for (var i = 0; i < KEYWORDS.length; i++) {
+          if (text.indexOf(KEYWORDS[i]) >= 0) { c.keyword = KEYWORDS[i]; break; }
+        }
+        var ex = [];
+        if (/不吃牛|不要牛|忌牛/.test(text)) ex.push("牛");
+        if (/不吃豬|不要豬|忌豬/.test(text)) ex.push("豬", "滷肉", "排骨");
+        if (/不吃雞|不要雞/.test(text)) ex.push("雞");
+        if (/不吃海鮮|海鮮過敏|不要蝦|不吃蝦/.test(text)) ex.push("蝦", "海鮮", "鮭魚", "壽司");
+        if (/不要辣|不吃辣|怕辣/.test(text)) ex.push("辣");
+        if (/素食|吃素|蔬食/.test(text)) ex.push("牛", "豬", "雞", "蝦", "鮭魚", "滷肉", "排骨", "肉");
+        c.excludeKeywords = ex.filter(function (v, i2) { return ex.indexOf(v) === i2; });
+        return c;
+      }
+      function parseFeedback(text) {
+        if (/不太甜|不甜|沒有太甜|不會太甜|甜度剛好/.test(text))
+          return { sentiment: "positive", reason: "甜度剛好", drinkKind: /珍珠|奶茶/.test(text) ? "topping" : "plain", sweetnessDirection: null };
+        if (/不難吃|還不錯吃/.test(text))
+          return { sentiment: "positive", reason: "好吃", drinkKind: "none", sweetnessDirection: null };
+        var tooSweet = /太甜|甜死|甜到/.test(text);
+        var notSweet = /不夠甜|太不甜/.test(text);
+        var negative = /難吃|爛|不好吃|太鹹|太油|太辣|失望/.test(text);
+        var positive = /好吃|讚|美味|不錯|滿意/.test(text);
+        if (!tooSweet && !notSweet && !negative && !positive) return null;
+        var drinkKind = "none";
+        if (/珍珠|椰果|布丁|仙草|粉圓|奶茶/.test(text)) drinkKind = "topping";
+        else if (/冬瓜茶|紅茶|綠茶|烏龍|青茶|麥茶|茶/.test(text)) drinkKind = "plain";
+        var reason = tooSweet ? "太甜" : notSweet ? "不夠甜" : /太鹹/.test(text) ? "太鹹"
+          : /太油/.test(text) ? "太油" : /太辣/.test(text) ? "太辣" : negative ? "口味不合" : "好吃";
+        return {
+          sentiment: positive && !negative && !tooSweet ? "positive" : "negative",
+          reason: reason, drinkKind: drinkKind,
+          sweetnessDirection: tooSweet ? "too_sweet" : notSweet ? "not_sweet_enough" : null
+        };
+      }
+      function parseRule(textRaw) {
+        var text = textRaw.trim();
+        var none = { intent: "off_topic", constraints: emptyConstraints(), feedback: null };
+        if (!text) return { intent: "ambiguous", constraints: emptyConstraints(), feedback: null };
+        if (/別煩我|不要吵|今天別問|安靜/.test(text)) return Object.assign({}, none, { intent: "mute" });
+        if (/吃完|吃飽了|用餐完畢/.test(text)) return Object.assign({}, none, { intent: "done_eating" });
+        if (/取消訂單|取消吧|不要訂了/.test(text)) return Object.assign({}, none, { intent: "cancel_order" });
+        var feedback = parseFeedback(text);
+        var wantsOrder = /想吃|要吃|訂|點餐|推薦|幫我挑|來一份|餓|改成|換成|改吃/.test(text);
+        if (feedback && !wantsOrder) return { intent: "feedback", constraints: emptyConstraints(), feedback: feedback };
+        if (/^(好|好啊|好呀|好喔|可以|就這個|就它|確定|下單|訂吧|ok|OK|嗯好|行|沒問題|對)[。！!~～ ]*$/.test(text))
+          return Object.assign({}, none, { intent: "confirm" });
+        var early = extractConstraints(text);
+        if (/改成|換成|改吃/.test(text) || early.excludeKeywords.length)
+          return { intent: "order_food", constraints: early, feedback: null };
+        if (/不要|換一個|換一家|不行|再想想|不喜歡|別的/.test(text))
+          return Object.assign({}, none, { intent: "reject" });
+        if (/^(隨便|都可以|嗯|喔|哦|啊|哈+)+[。！!~～ ]*$/.test(text))
+          return Object.assign({}, none, { intent: "ambiguous" });
+        var c = extractConstraints(text);
+        var has = c.budget != null || c.maxMinutes != null || c.temp != null || c.type != null || c.keyword != null || c.excludeKeywords.length;
+        if (wantsOrder || has) return { intent: "order_food", constraints: c, feedback: null };
+        return none;
+      }
+      // ---------- 狀態（只存在這個分頁，不保存） ----------
+      var DAY_LABEL = ["日", "一", "二", "三", "四", "五", "六"];
+      var MEAL_COLOR = { breakfast: "#ffb59d", lunch: "#7fb069", dinner: "#ff6b4a" };
+      var STATE_LABEL = { IDLE: "待命", WAITING_CONFIRM: "等待確認", ORDERED: "訂單進行中", EATING: "用餐中" };
+      var ORDER_STEPS = ["SUBMITTED", "ACCEPTED", "PICKED_UP", "DELIVERED"];
+      var STEP_LABEL = { SUBMITTED: "已送出", ACCEPTED: "商家接單", PICKED_UP: "外送員取餐", DELIVERED: "已送達", CANCELLED: "已取消" };
+      var SIM_STAGE_MS = 6000;
+
+      function defaultAlarms() {
+        return [
+          { id: 1, label: "早餐", mealType: "breakfast", time: "07:30", days: [1,2,3,4,5,6,0], lead: 0, enabled: true },
+          { id: 2, label: "午餐", mealType: "lunch", time: "12:00", days: [1,2,3,4,5,6,0], lead: 30, enabled: true },
+          { id: 3, label: "晚餐", mealType: "dinner", time: "18:30", days: [1,2,3,4,5,6,0], lead: 45, enabled: true }
+        ];
+      }
+      var state;
+      function freshState(keepAlarms) {
+        return {
+          tab: state ? state.tab : "home",
+          openPanel: null,
+          notice: "",
+          alarms: keepAlarms && state ? state.alarms : defaultAlarms(),
+          logs: {},            // alarmId -> {status, food}
+          snoozedUntil: {},    // alarmId -> timestamp
+          soundOn: state ? state.soundOn : false,
+          rungKey: "",
+          messages: [],
+          sessionState: "IDLE",
+          pending: null,       // {candidates, relaxed, constraints, excludedIds}
+          quantity: 1,
+          note: "",
+          order: null,
+          orderSeq: 0,
+          autoAdvance: true,
+          prefs: { sweetnessPlain: "light", sweetnessTopping: "light", penalties: {} },
+          location: "dorm",
+          demoStep: 0,
+          demoStage: 0,
+          orderDismissed: {}
+        };
+      }
+      state = freshState(false);
+
+      var now = new Date();
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function atTime(base, time) {
+        var parts = time.split(":").map(Number);
+        var d = new Date(base); d.setHours(parts[0], parts[1], 0, 0); return d;
+      }
+      function fmtCountdown(ms) {
+        if (ms <= 0) return "就是現在";
+        var totalMin = Math.floor(ms / 60000), h = Math.floor(totalMin / 60), m = totalMin % 60;
+        var s = Math.floor((ms % 60000) / 1000);
+        if (h >= 24) return Math.floor(h / 24) + " 天 " + (h % 24) + " 小時";
+        if (h > 0) return h + " 小時 " + pad(m) + " 分";
+        if (m > 0) return m + " 分 " + pad(s) + " 秒";
+        return s + " 秒";
+      }
+      function greeting() {
+        var h = now.getHours();
+        if (h < 5) return "夜深了";
+        if (h < 11) return "早安";
+        if (h < 14) return "午安";
+        if (h < 18) return "下午好";
+        return "晚安";
+      }
+      function nextOccurrence() {
+        var best = null;
+        state.alarms.forEach(function (alarm) {
+          if (!alarm.enabled) return;
+          for (var add = 0; add < 8; add++) {
+            var day = new Date(now); day.setDate(day.getDate() + add);
+            if (alarm.days.indexOf(day.getDay()) < 0) continue;
+            var at = atTime(day, alarm.time);
+            if (at.getTime() <= now.getTime()) continue;
+            if (!best || at < best.at)
+              best = { alarm: alarm, at: at, orderBy: new Date(at.getTime() - alarm.lead * 60000) };
+            break;
+          }
+        });
+        return best;
+      }
+      function ringingAlarm() {
+        return state.alarms.find(function (a) {
+          if (!a.enabled || a.days.indexOf(now.getDay()) < 0) return false;
+          var at = atTime(now, a.time).getTime();
+          var t = now.getTime();
+          return t >= at && t < at + 30 * 60000 && !state.logs[a.id] &&
+            !(state.snoozedUntil[a.id] && state.snoozedUntil[a.id] > t);
+        }) || null;
+      }
+      function mascotSvg(mood, size) {
+        var eyes, mouth;
+        if (mood === "sleep" || mood === "happy") {
+          eyes = '<path d="M78 108 q8 7 16 0" stroke="#1e2b26" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+                 '<path d="M126 108 q8 7 16 0" stroke="#1e2b26" stroke-width="5" fill="none" stroke-linecap="round"/>';
+        } else if (mood === "ringing") {
+          eyes = '<circle cx="86" cy="104" r="7" fill="#1e2b26"/><circle cx="134" cy="104" r="7" fill="#1e2b26"/>' +
+                 '<circle cx="88.5" cy="101.5" r="2.4" fill="#fff"/><circle cx="136.5" cy="101.5" r="2.4" fill="#fff"/>';
+        } else {
+          eyes = '<circle cx="86" cy="105" r="5.5" fill="#1e2b26"/><circle cx="134" cy="105" r="5.5" fill="#1e2b26"/>' +
+                 '<circle cx="88" cy="103" r="1.8" fill="#fff"/><circle cx="136" cy="103" r="1.8" fill="#fff"/>';
+        }
+        if (mood === "hungry" || mood === "ringing") mouth = '<ellipse cx="110" cy="126" rx="9" ry="11" fill="#8a4b2f"/>';
+        else if (mood === "sleep") mouth = '<ellipse cx="110" cy="124" rx="5" ry="6" fill="#8a4b2f"/>';
+        else mouth = '<path d="M99 120 q11 10 22 0" stroke="#1e2b26" stroke-width="5" fill="none" stroke-linecap="round"/>';
+        var steam = (mood === "hungry" || mood === "happy" || mood === "ringing")
+          ? '<g stroke="#ffb59d" stroke-width="5" fill="none" stroke-linecap="round">' +
+            '<path class="steam-line" d="M82 34 q-6 -10 0 -20"/>' +
+            '<path class="steam-line" style="animation-delay:.7s" d="M110 30 q-6 -10 0 -20"/>' +
+            '<path class="steam-line" style="animation-delay:1.4s" d="M138 34 q-6 -10 0 -20"/></g>' : "";
+        var zzz = mood === "sleep" ? '<text x="158" y="52" font-size="30" font-weight="900" fill="#6a8eae">z</text>' : "";
+        return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 220 220" role="img" aria-label="飯糰小助理" class="' +
+          (mood === "ringing" ? "mascot-wiggle" : "mascot-bob") + '">' + steam + zzz +
+          '<path d="M110 34 C122 34 168 118 178 152 C185 176 172 192 148 192 L72 192 C48 192 35 176 42 152 C52 118 98 34 110 34 Z" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
+          '<g fill="#f3e3cf"><ellipse cx="72" cy="128" rx="5" ry="3" transform="rotate(-24 72 128)"/>' +
+          '<ellipse cx="150" cy="120" rx="5" ry="3" transform="rotate(20 150 120)"/>' +
+          '<ellipse cx="128" cy="72" rx="5" ry="3" transform="rotate(-14 128 72)"/>' +
+          '<ellipse cx="90" cy="66" rx="5" ry="3" transform="rotate(28 90 66)"/></g>' +
+          '<circle cx="110" cy="52" r="9" fill="#ff8fa3"/>' +
+          '<rect x="78" y="140" width="64" height="52" rx="9" fill="#1e2b26"/>' +
+          '<rect x="78" y="140" width="64" height="10" rx="5" fill="#2c4238"/>' +
+          '<ellipse cx="66" cy="122" rx="11" ry="7" fill="#ffc2d1" opacity=".9"/>' +
+          '<ellipse cx="154" cy="122" rx="11" ry="7" fill="#ffc2d1" opacity=".9"/>' +
+          eyes + mouth + "</svg>";
+      }
+      function candidateHtml(c, rank) {
+        var bars = [["價格", c.breakdown.price, 35], ["評價", c.breakdown.rating, 25],
+                    ["距離", c.breakdown.distance, 25], ["促銷", c.breakdown.promo, 15]];
+        var barsHtml = bars.map(function (b) {
+          return '<div class="bar-row"><span class="lab">' + b[0] + '</span>' +
+            '<div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, b[1] / b[2] * 100) + '%"></div></div>' +
+            '<span class="val">' + (b[1] / b[2] * 5).toFixed(1) + " / 5</span></div>";
+        }).join("");
+        var penaltyHtml = c.breakdown.penalty !== 0
+          ? '<p class="small dim" style="margin-top:.25rem">學習調整 ' + (-c.breakdown.penalty / 20).toFixed(1) + "</p>" : "";
+        return '<li class="candidate' + (rank === 0 ? " top" : "") + '">' +
+          '<div class="row"><div style="min-width:0">' +
+          '<p class="black">' + (rank === 0 ? "★ " : "") + esc(c.shop) + " · " + esc(c.item) + "</p>" +
+          '<p class="small dim">' + c.price + " 元 · " + c.distanceM + " 公尺 · 約 " + c.etaMinutes + " 分鐘" +
+            (c.promo ? " · " + esc(c.promo) : "") + "</p>" +
+          '<p class="small dim">附' + esc(c.drinkName) + "（" + (c.drinkHasTopping ? "有料" : "無料") + " · " + c.sweetnessLabel + "）</p>" +
+          '</div><span class="rating-pill">★ 評價 ' + c.rating.toFixed(1) + " / 5</span></div>" +
+          "<details><summary>為什麼推薦它？</summary><div>" + barsHtml + penaltyHtml + "</div>" +
+          '<p class="small" style="margin-top:.5rem">理由：' + esc(c.reasons.join("、")) + "</p></details></li>";
+      }
+      function recommendText(c) {
+        return "我推薦" + c.shop + "的" + c.item + "，" + c.price + " 元，評價 " + c.rating.toFixed(1) +
+          "，約 " + c.etaMinutes + " 分鐘送達，附" + c.drinkName + "（" + c.sweetnessLabel + "）" +
+          (c.promo ? "，今天還有「" + c.promo + "」" : "") +
+          "。理由是" + c.reasons.join("、") + "。確認後回「好」或按確認。";
+      }
+      function pushMsg(role, text) { state.messages.push({ role: role, text: text }); }
+      function setNotice(s) { state.notice = s; }
+
+      // ---------- 點餐流程 ----------
+      function doRecommend(constraints, excludedIds) {
+        var result = recommend(constraints, state.prefs, excludedIds || []);
+        if (result.allExcluded || !result.candidates.length) {
+          state.pending = null;
+          pushMsg("assistant", "忌口把餐點都排除了，換個條件試試？");
+          return;
+        }
+        state.pending = {
+          candidates: result.candidates, relaxed: result.relaxed,
+          constraints: constraints, excludedIds: excludedIds || []
+        };
+        state.quantity = 1; state.note = "";
+        state.sessionState = "WAITING_CONFIRM";
+        pushMsg("assistant", recommendText(result.candidates[0]));
+      }
+      function placeOrder() {
+        var top = state.pending && state.pending.candidates[0];
+        if (!top) return;
+        state.orderSeq += 1;
+        state.order = {
+          id: state.orderSeq, shop: top.shop, item: top.item, itemId: top.id,
+          quantity: state.quantity, price: top.price * state.quantity,
+          drinkName: top.drinkName, drinkHasTopping: top.drinkHasTopping,
+          sweetnessLabel: top.sweetnessLabel, etaMinutes: top.etaMinutes,
+          note: state.note.trim(), status: "SUBMITTED",
+          history: [{ at: new Date(), label: "已送出" }]
+        };
+        state.pending = null;
+        state.sessionState = "ORDERED";
+        pushMsg("assistant", "好，訂單送出了，約 " + top.etaMinutes + " 分鐘送達。真實訂餐自己開 Uber Eats 照清單點喔。");
+        setNotice("訂單送出了，追蹤中。");
+        scheduleAdvance();
+      }
+      var advanceTimer = null;
+      function scheduleAdvance() {
+        clearTimeout(advanceTimer);
+        var o = state.order;
+        if (!o || !state.autoAdvance) return;
+        var nextStatus = { SUBMITTED: "ACCEPTED", ACCEPTED: "PICKED_UP", PICKED_UP: "DELIVERED" }[o.status];
+        if (!nextStatus) return;
+        advanceTimer = setTimeout(function () { advanceOrder(nextStatus); }, SIM_STAGE_MS);
+      }
+      function advanceOrder(to) {
+        var o = state.order;
+        if (!o) return;
+        o.status = to;
+        o.history.push({ at: new Date(), label: STEP_LABEL[to] });
+        if (to === "DELIVERED") {
+          state.sessionState = "EATING";
+          pushMsg("assistant", "送達了，慢慢吃。口味如何？");
+        }
+        render();
+        scheduleAdvance();
+      }
+      function cancelOrder(byUser) {
+        var o = state.order;
+        if (!o) return;
+        if (o.status === "PICKED_UP") {
+          pushMsg("assistant", "外送員已經取餐了，這時候不能取消喔。");
+          return;
+        }
+        o.status = "CANCELLED";
+        o.history.push({ at: new Date(), label: "已取消" });
+        state.sessionState = "IDLE";
+        clearTimeout(advanceTimer);
+        if (byUser) pushMsg("assistant", "好，訂單取消了。想吃別的再告訴我。");
+      }
+      function handleFeedback(fb) {
+        var o = state.order;
+        if (fb.sweetnessDirection && fb.drinkKind !== "none") {
+          var applied = applySweetnessFeedback(state.prefs, fb.drinkKind, fb.sweetnessDirection);
+          pushMsg("assistant", (fb.sweetnessDirection === "too_sweet" ? "收到，太甜我記住了。" : "收到，不夠甜我記住了。") +
+            applied + "，下次會注意。");
+        } else if (fb.sentiment === "positive") {
+          pushMsg("assistant", "太好了，記下來了。下次還幫你挑這家。");
+        } else {
+          if (o) {
+            var key = String(o.itemId);
+            state.prefs.penalties[key] = Math.min(20, (state.prefs.penalties[key] || 0) + 8);
+          }
+          pushMsg("assistant", "收到，" + fb.reason + "我記住了，下次少推薦這道。");
+        }
+      }
+      function handleUserText(text) {
+        pushMsg("user", text);
+        var parsed = parseRule(text);
+        if (parsed.intent === "order_food") {
+          if (state.sessionState === "ORDERED") {
+            pushMsg("assistant", "訂單進行中，先等這單送達。");
+          } else doRecommend(parsed.constraints, []);
+        } else if (parsed.intent === "confirm") {
+          if (state.pending) placeOrder();
+          else pushMsg("assistant", "老闆，想吃什麼？直接告訴我，或按「直接點餐」。");
+        } else if (parsed.intent === "reject") {
+          if (state.pending) {
+            var excluded = state.pending.excludedIds.concat([state.pending.candidates[0].id]);
+            doRecommend(state.pending.constraints, excluded);
+          } else pushMsg("assistant", "好，那想吃什麼？飯、麵都可以告訴我。");
+        } else if (parsed.intent === "feedback") {
+          handleFeedback(parsed.feedback);
+        } else if (parsed.intent === "cancel_order") {
+          if (state.order && (state.order.status === "SUBMITTED" || state.order.status === "ACCEPTED" || state.order.status === "PICKED_UP"))
+            cancelOrder(true);
+          else pushMsg("assistant", "現在沒有進行中的訂單喔。");
+        } else if (parsed.intent === "done_eating") {
+          state.sessionState = "IDLE";
+          pushMsg("assistant", "吃飽就好，下一餐我再提醒你。");
+        } else if (parsed.intent === "mute") {
+          pushMsg("assistant", "好，我安靜。想吃飯再叫我。");
+        } else if (parsed.intent === "ambiguous") {
+          pushMsg("assistant", "隨便的話，我幫你挑？按「直接點餐」就好。");
+        } else {
+          pushMsg("assistant", "我是飯糰，專門幫你決定吃什麼。想吃熱的、想吃麵，都可以告訴我。");
+        }
+        render();
+        scrollChat();
+      }
+      function directOrder() {
+        state.tab = "home";
+        if (state.sessionState === "ORDERED") {
+          setNotice("訂單進行中，先等這單送達。");
+          render(); scrollToId("order-tracking");
+        } else if (state.pending) {
+          render(); scrollToId("direct-order-sheet");
+        } else {
+          pushMsg("user", "直接點餐，幫我挑一餐");
+          doRecommend(emptyConstraints(), []);
+          render(); scrollToId("direct-order-sheet");
+        }
+      }
+      function scrollToId(id) {
+        requestAnimationFrame(function () {
+          var el = document.getElementById(id);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+      function scrollChat() {
+        requestAnimationFrame(function () {
+          var el = document.getElementById("chat-log");
+          if (el) el.scrollTop = el.scrollHeight;
+        });
+      }
+
+      // ---------- 畫面 ----------
+      function heroHtml() {
+        var ringing = ringingAlarm();
+        var next = nextOccurrence();
+        var mood = ringing ? "ringing" : state.sessionState === "EATING" ? "happy"
+          : next && next.at - now < 60 * 60000 ? "hungry" : "normal";
+        var h = '<section class="hero pop-in">';
+        h += '<p class="date">' + greeting() + " · " + (now.getMonth() + 1) + " 月 " + now.getDate() +
+          " 日 週" + DAY_LABEL[now.getDay()] + "</p>";
+        h += mascotSvg(mood, 132);
+        if (ringing) {
+          h += '<h1 class="big">' + esc(ringing.label) + "時間到！</h1>";
+          h += '<p class="sub">' + ringing.time + " 的" + esc(ringing.label) + "，快去吃飯吧。</p>";
+        } else if (next) {
+          var sameDay = next.at.getDate() === now.getDate() && next.at.getMonth() === now.getMonth();
+          h += "<h1>下一餐 · " + esc(next.alarm.label) +
+            (sameDay ? "" : "（" + (next.at.getMonth() + 1) + "/" + next.at.getDate() + "）") +
+            " " + next.alarm.time + "</h1>";
+          h += '<p class="countdown">' + fmtCountdown(next.at - now) + "</p>";
+          h += '<p class="sub">' + (next.alarm.lead > 0
+            ? (now >= next.orderBy ? "現在訂餐，剛好趕得上用餐時間！"
+              : "建議 " + pad(next.orderBy.getHours()) + ":" + pad(next.orderBy.getMinutes()) +
+                " 前訂餐（提前 " + next.alarm.lead + " 分鐘）")
+            : "到時間我會提醒你用餐") + "</p>";
+        } else {
+          h += '<h1 class="big">我是飯糰小助理</h1><p class="sub">提醒你吃飯，也幫你決定吃什麼。</p>';
+        }
+        if (state.notice) h += '<p class="notice pop-in" role="status">' + esc(state.notice) + "</p>";
+        h += '<button type="button" class="direct-btn" data-action="direct-order">' +
+          (state.sessionState === "ORDERED" ? "訂單進行中 · 看進度" : "🍙 直接點餐") + "</button>";
+        h += '<p class="direct-hint">' + (state.pending ? "已挑好，按下去看總價再下單。" : "飯糰幫你挑，確認總價再下單。") + "</p>";
+        h += "</section>";
+        if (ringing) {
+          h += '<section class="banner pop-in"><h2>' + esc(ringing.label) + '時間到！</h2>' +
+            "<p>" + ringing.time + " 了，吃了嗎？</p><div class=\"row\">" +
+            '<button type="button" class="btn-accent" data-action="ring-eaten" data-id="' + ringing.id + '">吃了</button>' +
+            '<button type="button" class="ghost" data-action="ring-skip" data-id="' + ringing.id + '">這餐跳過</button>' +
+            '<button type="button" class="ghost" data-action="ring-snooze" data-id="' + ringing.id + '">延後 10 分鐘</button>' +
+            "</div></section>";
+        } else if (next && next.alarm.lead > 0 && now >= next.orderBy && state.sessionState !== "ORDERED" &&
+                   !state.orderDismissed[next.alarm.id + "-" + next.at.toDateString()]) {
+          h += '<section class="banner pop-in"><h2>該訂餐了！</h2>' +
+            "<p>" + esc(next.alarm.label) + " " + next.alarm.time + " 用餐，現在下訂剛剛好。</p>" +
+            '<div class="row"><button type="button" class="btn-accent" data-action="direct-order">直接點餐</button>' +
+            '<button type="button" class="ghost" data-action="order-dismissed" data-id="' + next.alarm.id +
+            '" data-day="' + esc(next.at.toDateString()) + '">我已經訂了</button></div></section>';
+        }
+        return h;
+      }
+      function tabsHtml() {
+        var tabs = [["home", "首頁"], ["alarms", "鬧鐘"], ["more", "更多"]];
+        return '<nav class="tabs" aria-label="主要分頁">' + tabs.map(function (t) {
+          return '<button type="button" data-action="tab" data-tab="' + t[0] + '" aria-pressed="' +
+            (state.tab === t[0]) + '">' + t[1] + "</button>";
+        }).join("") + "</nav>";
+      }
+      function chipsForState() {
+        if (state.sessionState === "WAITING_CONFIRM") return ["好呀", "換一個"];
+        if (state.sessionState === "ORDERED") return ["取消訂單"];
+        if (state.sessionState === "EATING") {
+          var drink = state.order ? state.order.drinkName : "冬瓜茶";
+          return [drink + "太甜了", "好吃", "吃完了"];
+        }
+        return ["想吃熱的，飯跟麵都可以", "150 元以內熱食", "想吃麵，不要牛肉"];
+      }
+      function chatHtml() {
+        var h = '<section class="block" id="chat-order" aria-label="對話點餐">';
+        h += '<div class="section-head"><h2>跟飯糰點餐</h2><span class="state-pill">' +
+          STATE_LABEL[state.sessionState] + "</span></div>";
+        h += '<div class="card"><div class="chat-log" id="chat-log" aria-live="polite" aria-label="對話紀錄">';
+        if (!state.messages.length)
+          h += '<p class="chat-empty">老闆，想吃什麼？直接告訴我，或點下面一句。</p>';
+        else h += state.messages.map(function (m) {
+          return '<div class="msg-row ' + m.role + '"><p class="msg ' + m.role + '">' + esc(m.text) + "</p></div>";
+        }).join("");
+        h += "</div>";
+        h += '<div class="chips">' + chipsForState().map(function (c) {
+          return '<button type="button" class="chip" data-action="chip" data-text="' + esc(c) + '">' + esc(c) + "</button>";
+        }).join("") + "</div>";
+        h += '<form class="chat-form" id="chat-form">' +
+          '<input id="chat-input" aria-label="跟飯糰說想吃什麼" placeholder="例如：想吃熱的，飯跟麵都可以" autocomplete="off" />' +
+          '<button type="submit" class="btn-accent">送出</button></form>';
+        h += '<button type="button" class="reset-link" data-action="reset">重設：清除對話、訂單與偏好</button>';
+        if (state.pending) {
+          var top = state.pending.candidates[0];
+          h += '<div style="margin-top:1.25rem"><h3 class="black" style="margin:0">飯糰推薦</h3>';
+          if (state.pending.relaxed.length)
+            h += '<p class="small bold" style="color:var(--danger);margin:.25rem 0 0">已放寬：' +
+              esc(state.pending.relaxed.join("、")) + "（忌口不放寬）</p>";
+          h += '<ul class="plain">' + candidateHtml(top, 0) + "</ul>";
+          if (state.pending.candidates.length > 1) {
+            h += '<details class="plain"><summary>其他選擇（' + (state.pending.candidates.length - 1) + ' 家）</summary>' +
+              '<ul class="plain">' + state.pending.candidates.slice(1, 3).map(function (c, i) {
+                return candidateHtml(c, i + 1);
+              }).join("") + "</ul></details>";
+          }
+          h += '<div class="sheet" id="direct-order-sheet"><h3>訂餐清單</h3><dl>' +
+            "<div><dt>店家</dt><dd>" + esc(top.shop) + "</dd></div>" +
+            "<div><dt>品項</dt><dd>" + esc(top.item) + "</dd></div>" +
+            "<div><dt>飲料甜度</dt><dd>" + esc(top.drinkName) + " · " + top.sweetnessLabel + "</dd></div>" +
+            "<div><dt>預計送達</dt><dd>" + top.etaMinutes + " 分鐘</dd></div></dl>" +
+            '<div class="sheet-grid"><div><span class="small bold">數量</span>' +
+            '<div class="qty-row"><button type="button" class="qty-btn" data-action="qty" data-d="-1" aria-label="減少數量">−</button>' +
+            '<span class="qty-num">' + state.quantity + "</span>" +
+            '<button type="button" class="qty-btn" data-action="qty" data-d="1" aria-label="增加數量">＋</button></div></div>' +
+            '<div><label class="small bold" for="sheet-note">備註</label>' +
+            '<input class="note-input" id="sheet-note" placeholder="例如：少辣、放管理室" value="' + esc(state.note) + '" /></div></div>' +
+            '<p class="total">總價 ' + top.price * state.quantity + " 元</p>" +
+            '<p class="small bold dim" style="margin:.25rem 0 0">模擬下單，不會真的付款。</p>' +
+            '<div class="actions"><button type="button" class="order-btn" data-action="confirm-order">🍙 直接點餐 · ' +
+              top.price * state.quantity + " 元</button>" +
+            '<button type="button" class="copy-btn" data-action="copy-list">複製訂餐清單</button></div></div>';
+          h += "</div>";
+        }
+        h += "</div></section>";
+        return h;
+      }
+      function orderHtml() {
+        var h = '<section class="block" id="order-tracking" aria-label="訂單追蹤">' +
+          '<div class="section-head"><h2>訂單狀態</h2></div>';
+        var o = state.order;
+        if (!o) {
+          h += '<div class="card pad5 dim">還沒有訂單。確認餐點後，進度會顯示在這裡。</div>';
+          return h + "</section>";
+        }
+        var inProgress = ["SUBMITTED", "ACCEPTED", "PICKED_UP"].indexOf(o.status) >= 0;
+        var pillCls = o.status === "DELIVERED" ? "done" : o.status === "CANCELLED" ? "bad" : "";
+        h += '<div class="card pad5"><div class="order-head"><div>' +
+          '<p class="black" style="font-size:1.125rem;margin:0">#' + o.id + " " + esc(o.shop) + " · " + esc(o.item) + " x" + o.quantity + "</p>" +
+          '<p class="small dim" style="margin:.25rem 0 0">附' + esc(o.drinkName) + "（" + o.sweetnessLabel + "）· " + o.price + " 元" +
+          (o.note ? " · 備註：" + esc(o.note) : "") + "</p></div>" +
+          '<span class="status-pill ' + pillCls + '">' + STEP_LABEL[o.status] + "</span></div>";
+        var currentIdx = ORDER_STEPS.indexOf(o.status);
+        h += '<ol class="steps" aria-label="訂單進度">' + ORDER_STEPS.map(function (step, i) {
+          var done = currentIdx >= i && currentIdx !== -1;
+          return "<li><div class=\"step-dot" + (done ? " done" : "") + '">' +
+            '<span class="dot" aria-hidden="true">' + (done ? "✓" : i + 1) + "</span>" +
+            '<span class="lab">' + STEP_LABEL[step] + "</span></div>" +
+            (i < ORDER_STEPS.length - 1
+              ? '<div class="step-line' + (currentIdx > i ? " done" : "") + '" aria-hidden="true"></div>' : "") +
+            "</li>";
+        }).join("") + "</ol>";
+        h += '<p class="small dim" style="margin-top:.75rem">預估 ' + o.etaMinutes + " 分鐘</p>";
+        if (inProgress) {
+          h += '<details class="plain"><summary>模擬控制</summary>' +
+            '<label class="small bold" style="display:flex;align-items:center;gap:.5rem;margin-top:.75rem;min-height:2.25rem">' +
+            '<input type="checkbox" id="auto-advance" ' + (state.autoAdvance ? "checked" : "") +
+            ' style="width:1.25rem;height:1.25rem" />自動推進模擬進度</label>' +
+            '<div class="chips">' +
+            (o.status === "SUBMITTED" ? '<button type="button" class="btn-soft" data-action="advance" data-to="ACCEPTED">商家接單</button>' : "") +
+            (o.status === "ACCEPTED" ? '<button type="button" class="btn-soft" data-action="advance" data-to="PICKED_UP">外送員取餐</button>' : "") +
+            (o.status === "PICKED_UP" ? '<button type="button" class="btn-soft" data-action="advance" data-to="DELIVERED">送達</button>' : "") +
+            '<button type="button" data-action="cancel-order" style="color:var(--danger);font-weight:700;padding:.5rem .75rem">取消訂單</button>' +
+            "</div>" +
+            (o.status === "PICKED_UP" ? '<p class="small dim">外送員已取餐，此時取消會被擋下並說明原因。</p>' : "") +
+            "</details>";
+        }
+        if (o.history.length) {
+          h += '<details class="plain" style="border-top:1px solid var(--border);margin-top:1rem;padding-top:.5rem">' +
+            "<summary>訂單紀錄</summary><ul class=\"plain small dim\">" + o.history.map(function (x) {
+              return "<li>" + pad(x.at.getHours()) + ":" + pad(x.at.getMinutes()) + ":" + pad(x.at.getSeconds()) +
+                " · " + esc(x.label) + "</li>";
+            }).join("") + "</ul></details>";
+        }
+        h += "</div></section>";
+        return h;
+      }
+      function alarmsHtml() {
+        var today = state.alarms.filter(function (a) { return a.days.indexOf(now.getDay()) >= 0; })
+          .slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+        var h = '<div style="margin-top:1.5rem;text-align:center">' +
+          '<button type="button" class="btn-soft" data-action="toggle-sound" aria-pressed="' + state.soundOn +
+          '" style="box-shadow:inset 0 0 0 1px var(--border);background:var(--surface)">' +
+          (state.soundOn ? "🔔 鬧鐘鈴聲：開" : "🔕 鬧鐘鈴聲：關") + "</button></div>";
+        h += '<section class="block"><div class="section-head"><h2>今日用餐</h2></div>';
+        if (!today.length) h += '<div class="card pad5 dim">今天沒有鬧鐘。</div>';
+        else h += '<ul class="alarm-list">' + today.map(function (a) {
+          var log = state.logs[a.id];
+          var at = atTime(now, a.time);
+          var status = !a.enabled ? ["已關閉", ""]
+            : log && log.status === "eaten" ? ["已用餐", "eaten"]
+            : log && log.status === "skipped" ? ["已跳過", ""]
+            : now >= at ? ["時間到了", ""] : ["待提醒", ""];
+          return '<li class="alarm-item"><span class="meal-dot" style="background:' + MEAL_COLOR[a.mealType] + '"></span>' +
+            '<div class="grow"><p class="black">' + a.time + " · " + esc(a.label) + "</p>" +
+            '<p class="small dim">' + (a.lead > 0 ? "提前 " + a.lead + " 分鐘提醒訂餐" : "到時間提醒用餐") +
+            (log && log.food ? " · 吃了" + esc(log.food) : "") + "</p></div>" +
+            '<span class="tag ' + status[1] + '">' + status[0] + "</span></li>";
+        }).join("") + "</ul>";
+        h += "</section>";
+        h += '<section class="block"><div class="section-head"><h2>用餐鬧鐘</h2></div>' +
+          '<ul class="alarm-list">' + state.alarms.map(function (a) {
+            return '<li class="alarm-item"><span class="meal-dot" style="background:' + MEAL_COLOR[a.mealType] + '"></span>' +
+              '<div class="grow"><p class="black">' + esc(a.label) + "</p>" +
+              '<p class="small dim">每天' + (a.lead > 0 ? " · 提前 " + a.lead + " 分鐘訂餐" : "") + "</p></div>" +
+              '<input type="time" value="' + a.time + '" data-alarm-time="' + a.id + '" aria-label="' + esc(a.label) + '時間" />' +
+              '<button type="button" class="switch" role="switch" aria-checked="' + a.enabled +
+              '" aria-label="' + esc(a.label) + '鬧鐘開關" data-action="toggle-alarm" data-id="' + a.id + '"></button></li>';
+          }).join("") + "</ul></section>";
+        return h;
+      }
+      function guideHtml() {
+        var steps = ["按「直接點餐」，飯糰幫你挑", "看總價，確認才下單",
+                     "自己開 Uber Eats，照清單點", "吃完回來告訴飯糰口味"];
+        return '<ol class="guide">' + steps.map(function (s, i) {
+          return '<li><span class="n" aria-hidden="true">' + (i + 1) + "</span>" + s + "</li>";
+        }).join("") + "</ol>" +
+        '<p class="note-box">這裡是模擬下單，不會真的付款。真實訂餐自己開 Uber Eats 照清單點，飯糰不會點開 Uber。</p>' +
+        '<div class="chips"><button type="button" class="btn-accent" data-action="direct-order">🍙 直接點餐</button>' +
+        '<button type="button" class="btn-soft" data-action="open-panel" data-panel="demo">先看示範</button></div>';
+      }
+      function smartAlarmHtml() {
+        var options = [["dorm", "宿舍"], ["classroom", "教室"], ["library", "圖書館"], ["away", "其他地方"], ["unknown", "未設定"]];
+        var minutes = now.getHours() * 60 + now.getMinutes();
+        var inWindow = (minutes >= 690 && minutes <= 810) || (minutes >= 1050 && minutes <= 1170);
+        var result;
+        if (state.location === "dorm")
+          result = inWindow ? "現在是用餐時段、你在宿舍，飯糰會問你想吃什麼。" : "你在宿舍。到了用餐時段，飯糰會問你想吃什麼。";
+        else if (state.location === "classroom" || state.location === "library")
+          result = "你在" + (state.location === "classroom" ? "教室" : "圖書館") + "，飯糰不打擾，只默默記著。";
+        else result = "位置不確定，飯糰只提醒時間，不主動問餐。";
+        return '<p class="small dim" style="margin:0">用餐時段 11:30–13:30、17:30–19:30。在宿舍才問你。</p>' +
+          '<div class="loc-chips">' + options.map(function (o) {
+            return '<button type="button" data-action="location" data-loc="' + o[0] + '" aria-pressed="' +
+              (state.location === o[0]) + '">' + o[1] + "</button>";
+          }).join("") + "</div>" +
+          '<p class="note-box">' + result + "</p>" +
+          '<div class="chips"><button type="button" class="btn-accent" data-action="ask-now">現在問我</button></div>';
+      }
+      function habitsHtml() {
+        function select(id, label, value) {
+          return '<div><label for="' + id + '">' + label + '</label><select id="' + id + '" data-sweet="' + id + '">' +
+            SWEETNESS_ORDER.map(function (s) {
+              return '<option value="' + s + '"' + (s === value ? " selected" : "") + ">" + SWEETNESS_LABEL[s] + "</option>";
+            }).join("") + "</select></div>";
+        }
+        var penaltyCount = Object.keys(state.prefs.penalties).length;
+        return '<p class="small dim" style="margin:0">預設微糖。說「太甜了」，飯糰會自己調降一級。</p>' +
+          '<div class="habit-grid">' +
+          select("sweetnessPlain", "無料飲料甜度", state.prefs.sweetnessPlain) +
+          select("sweetnessTopping", "有料飲料甜度", state.prefs.sweetnessTopping) +
+          "</div>" +
+          (penaltyCount ? '<p class="small dim" style="margin-top:.75rem">已記住 ' + penaltyCount + " 道不合口味的餐，下次少推薦。</p>" : "") +
+          '<button type="button" class="reset-link" data-action="reset">重設：清除對話、訂單與偏好</button>';
+      }
+      function demoData() {
+        var result = recommend({ budget: null, maxMinutes: null, temp: "hot", type: "rice_or_noodle", keyword: null, excludeKeywords: [] },
+          { sweetnessPlain: "light", sweetnessTopping: "light", penalties: {} }, []);
+        var top = result.candidates[0];
+        return [
+          { title: "1. 確認問題", sys: "智慧鬧鐘 + 對話介面",
+            dialogue: [["system", "下午 5:40，你在宿舍，晚餐時間到。"], ["assistant", "老闆，您想吃點什麼嗎？"], ["user", "想吃熱的，飯跟麵都可以。"]],
+            data: 'state: IDLE → ASKING\nintent: order_food\nconstraints: { temp: "hot", type: "rice_or_noodle" }' },
+          { title: "2. 確認決策的評估標準", sys: "決策系統",
+            dialogue: [["system", "先篩掉不符合的：要熱食、飯或麵。再看價格、距離、評價、促銷。"]],
+            data: "hard: temp=hot, type∈{rice,noodle}\nsoft: price / distance / rating / promo" },
+          { title: "3. 決定評估標準的權重", sys: "決策系統 + 習慣學習",
+            dialogue: [["system", "價格最重要，其次評價和距離，促銷最少。滿分 5 分。"]],
+            data: "weights: { price:35, rating:25, distance:25, promo:15 }" },
+          { title: "4. 發展解決方案", sys: "決策系統",
+            dialogue: [["system", "從 " + CATALOG.length + " 份餐點裡，篩出 " + result.totalMatched + " 份符合的。"]],
+            data: "catalog: " + CATALOG.length + " 筆 → candidates: " + result.totalMatched + " 筆" },
+          { title: "5. 分析解決方案", sys: "決策系統",
+            dialogue: [["system", "每份都算分，前三名如下。"]],
+            data: result.candidates.slice(0, 3).map(function (c) {
+              return c.shop + " " + c.item + ": " + Math.min(5, Math.max(0, c.score / 20)).toFixed(1) + " / 5";
+            }).join("\n"),
+            candidates: result.candidates.slice(0, 3) },
+          { title: "6. 選擇解決方案", sys: "對話介面 + 決策系統",
+            dialogue: [["assistant", recommendText(top)], ["system", "清單整理好了，等你確認才下單。"]],
+            data: "state: ASKING → WAITING_CONFIRM\npending: 劉阿豪 牛肉麵 x1 + 冬瓜茶（微糖）= 150 元" },
+          { title: "7. 執行解決方案", sys: "訂餐清單 + 訂單追蹤",
+            dialogue: [["user", "好呀。"], ["system", "確認後模擬下單，約 15 分鐘送達。真實訂餐自己開 Uber Eats。"]],
+            data: "state: WAITING_CONFIRM → ORDERED\norder: SUBMITTED → ACCEPTED → PICKED_UP → DELIVERED",
+            progress: true },
+          { title: "8. 評估決策效能", sys: "學習回饋",
+            dialogue: [["assistant", "送達了，慢慢吃。口味如何？"], ["user", "冬瓜茶太甜了，爛。"],
+              ["system", "冬瓜茶是無料飲料，太甜 → 兩種甜度都降一級：微糖變無糖。"],
+              ["assistant", "收到，太甜我記住了。無料飲料已為您調成無糖，有料飲料也已為您調成無糖，下次會注意。"]],
+            data: "sweetness_plain: light → no_sugar\nsweetness_topping: light → no_sugar\nstate: ORDERED → EATING",
+            apply: true },
+          { title: "9. 再回到確認問題", sys: "學習回饋 → 決策系統（閉環）",
+            dialogue: [["system", "偏好記住了。下一餐點冬瓜茶，直接無糖。"],
+              ["assistant", "老闆，下一餐想吃點什麼嗎？（這次冬瓜茶會是無糖喔）"]],
+            data: "state: EATING → IDLE →（下一餐）ASKING\n下一輪推薦讀取更新後偏好" }
+        ];
+      }
+      function demoHtml() {
+        var steps = demoData();
+        var step = Math.min(state.demoStep, steps.length - 1);
+        var cur = steps[step];
+        var h = '<p class="small dim" style="margin:0">在宿舍肚子餓 → 推薦牛肉麵 → 太甜 → 下次改無糖。一步步看。</p>';
+        h += '<div class="demo-nums" role="tablist" aria-label="九步驟">' + steps.map(function (s, i) {
+          return '<button type="button" role="tab" aria-selected="' + (step === i) + '" aria-label="' + esc(s.title) +
+            '" class="' + (i < step ? "done" : "") + '" data-action="demo-step" data-step="' + i + '">' + (i + 1) + "</button>";
+        }).join("") + "</div>";
+        h += '<div class="pop-in" style="margin-top:1rem"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem">' +
+          '<h3 style="margin:0;font-size:1.125rem">' + esc(cur.title) + '</h3><span class="sys-pill">' + esc(cur.sys) + "</span></div>";
+        h += '<div style="display:flex;flex-direction:column;gap:.5rem;margin-top:.75rem">' + cur.dialogue.map(function (d) {
+          if (d[0] === "system") return '<p class="sys-msg">' + esc(d[1]) + "</p>";
+          return '<div class="msg-row ' + d[0] + '"><p class="msg ' + d[0] + '">' + esc(d[1]) + "</p></div>";
+        }).join("") + "</div>";
+        if (cur.candidates)
+          h += '<ul class="plain">' + cur.candidates.map(function (c, i) { return candidateHtml(c, i); }).join("") + "</ul>";
+        if (cur.progress) {
+          h += '<ol class="steps" aria-label="模擬送達進度">' + ORDER_STEPS.map(function (s, i) {
+            var done = state.demoStage >= i;
+            return "<li><div class=\"step-dot" + (done ? " done" : "") + '">' +
+              '<span class="dot" aria-hidden="true">' + (done ? "✓" : i + 1) + "</span>" +
+              '<span class="lab">' + STEP_LABEL[s] + "</span></div>" +
+              (i < ORDER_STEPS.length - 1 ? '<div class="step-line' + (state.demoStage > i ? " done" : "") + '"></div>' : "") + "</li>";
+          }).join("") + "</ol>";
+        }
+        if (cur.apply)
+          h += '<div class="chips"><button type="button" class="btn-soft" data-action="demo-apply">套用到我的偏好</button></div>';
+        h += '<details class="plain" style="margin-top:1rem"><summary>這一步的資料變化</summary>' +
+          '<pre class="data">' + esc(cur.data) + "</pre></details></div>";
+        h += '<div style="display:flex;justify-content:space-between;gap:.5rem;margin-top:1rem">' +
+          '<button type="button" class="btn-soft" data-action="demo-step" data-step="' + (step - 1) + '"' +
+            (step === 0 ? " disabled" : "") + ">上一步</button>" +
+          (step < steps.length - 1
+            ? '<button type="button" class="btn-accent" data-action="demo-step" data-step="' + (step + 1) + '">下一步</button>'
+            : '<button type="button" class="btn-accent" data-action="demo-step" data-step="0">重新走一次</button>') +
+          "</div>";
+        return h;
+      }
+      function moreHtml() {
+        var panels = [
+          ["guide", "怎麼訂餐", "四步驟，飯糰幫你挑、你確認", guideHtml],
+          ["alarm", "智慧鬧鐘", "用餐時間到，在宿舍才問你", smartAlarmHtml],
+          ["habits", "我的習慣", "甜度與口味偏好，可改可重設", habitsHtml],
+          ["demo", "示範情境", "九步驟，看飯糰怎麼決定", demoHtml]
+        ];
+        return '<div style="margin-top:1.5rem">' + panels.map(function (p) {
+          var open = state.openPanel === p[0];
+          return '<section class="panel"><button type="button" class="head" aria-expanded="' + open +
+            '" data-action="panel" data-panel="' + p[0] + '"><span class="grow"><span class="t">' + p[1] +
+            '</span><span class="d">' + p[2] + '</span></span><span aria-hidden="true" class="black dim">' +
+            (open ? "⌃" : "⌄") + "</span></button>" +
+            (open ? '<div class="body pop-in">' + p[3]() + "</div>" : "") + "</section>";
+        }).join("") + "</div>";
+      }
+      function render() {
+        var app = document.getElementById("app");
+        var activeId = document.activeElement && document.activeElement.id;
+        var inputVal = activeId === "chat-input" ? document.activeElement.value : null;
+        var noteVal = activeId === "sheet-note" ? document.activeElement.value : null;
+        var h = heroHtml() + tabsHtml();
+        if (state.tab === "home") h += chatHtml() + orderHtml();
+        else if (state.tab === "alarms") h += alarmsHtml();
+        else h += moreHtml();
+        h += "<footer>真實訂餐自己開 Uber Eats；飯糰只整理清單。<br />網站示範版，不保存資料，重新整理就重來。</footer>";
+        app.innerHTML = h;
+        if (inputVal != null) {
+          var el = document.getElementById("chat-input");
+          if (el) { el.value = inputVal; el.focus(); }
+        }
+        if (noteVal != null) {
+          var n = document.getElementById("sheet-note");
+          if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+        }
+        var log = document.getElementById("chat-log");
+        if (log) log.scrollTop = log.scrollHeight;
+      }
+
+      // ---------- 互動 ----------
+      var audioCtx = null;
+      function beep() {
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = audioCtx || new AC();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          [0, 0.35, 0.7].forEach(function (offset) {
+            var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.frequency.value = 880;
+            gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + offset);
+            gain.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + offset + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + offset + 0.3);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(audioCtx.currentTime + offset);
+            osc.stop(audioCtx.currentTime + offset + 0.32);
+          });
+        } catch (e) { /* 鈴聲失敗不影響其他功能 */ }
+      }
+      function copyOrderList() {
+        var top = state.pending && state.pending.candidates[0];
+        if (!top) return;
+        var lines = ["訂餐清單（自己在手機 Uber Eats App 下單）", "店家：" + top.shop,
+          "品項：" + top.item + " x" + state.quantity + "（" + top.price + " 元/份）",
+          "飲料：" + top.drinkName + "（" + top.sweetnessLabel + "）"];
+        if (state.note.trim()) lines.push("備註：" + state.note.trim());
+        lines.push("總價：" + top.price * state.quantity + " 元（模擬價格）");
+        var text = lines.join("\n");
+        function done() { setNotice("清單複製好了，自己開 Uber Eats 照著點。"); render(); }
+        function fail() { setNotice("複製不了，請手動照清單點餐。"); render(); }
+        if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(text).then(done, fail);
+        else {
+          var ta = document.createElement("textarea");
+          ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy") ? done() : fail(); } catch (e) { fail(); }
+          ta.remove();
+        }
+      }
+      document.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-action]");
+        if (!btn || btn.disabled) return;
+        var action = btn.getAttribute("data-action");
+        if (action === "tab") { state.tab = btn.getAttribute("data-tab"); render(); }
+        else if (action === "direct-order") directOrder();
+        else if (action === "chip") handleUserText(btn.getAttribute("data-text"));
+        else if (action === "qty") {
+          state.quantity = Math.min(10, Math.max(1, state.quantity + Number(btn.getAttribute("data-d"))));
+          render();
+        } else if (action === "confirm-order") { placeOrder(); render(); scrollToId("order-tracking"); }
+        else if (action === "copy-list") copyOrderList();
+        else if (action === "advance") advanceOrder(btn.getAttribute("data-to"));
+        else if (action === "cancel-order") { cancelOrder(true); render(); }
+        else if (action === "reset") {
+          clearTimeout(advanceTimer);
+          var tab = state.tab;
+          state = freshState(true);
+          state.tab = tab;
+          setNotice("已重設，回到預設。");
+          render();
+        } else if (action === "toggle-sound") {
+          state.soundOn = !state.soundOn;
+          if (state.soundOn) beep();
+          render();
+        } else if (action === "toggle-alarm") {
+          var a = state.alarms.find(function (x) { return x.id === Number(btn.getAttribute("data-id")); });
+          if (a) a.enabled = !a.enabled;
+          render();
+        } else if (action === "ring-eaten" || action === "ring-skip" || action === "ring-snooze") {
+          var id = Number(btn.getAttribute("data-id"));
+          if (action === "ring-eaten") { state.logs[id] = { status: "eaten", food: "" }; setNotice("吃飽就好。"); }
+          else if (action === "ring-skip") { state.logs[id] = { status: "skipped", food: "" }; setNotice("好，這餐跳過。"); }
+          else { state.snoozedUntil[id] = Date.now() + 10 * 60000; setNotice("好，10 分鐘後再叫你。"); }
+          render();
+        } else if (action === "order-dismissed") {
+          state.orderDismissed[btn.getAttribute("data-id") + "-" + btn.getAttribute("data-day")] = true;
+          render();
+        } else if (action === "panel") {
+          var p = btn.getAttribute("data-panel");
+          state.openPanel = state.openPanel === p ? null : p;
+          if (state.openPanel === "demo") startDemoStage();
+          render();
+        } else if (action === "open-panel") {
+          state.openPanel = btn.getAttribute("data-panel");
+          if (state.openPanel === "demo") startDemoStage();
+          render();
+        } else if (action === "location") { state.location = btn.getAttribute("data-loc"); render(); }
+        else if (action === "ask-now") {
+          state.tab = "home";
+          pushMsg("assistant", "老闆，您想吃點什麼嗎？");
+          render(); scrollToId("chat-order");
+        } else if (action === "demo-step") {
+          state.demoStep = Math.max(0, Math.min(8, Number(btn.getAttribute("data-step"))));
+          startDemoStage();
+          render();
+        } else if (action === "demo-apply") {
+          var applied = applySweetnessFeedback(state.prefs, "plain", "too_sweet");
+          setNotice(applied + "。");
+          render();
+        }
+      });
+      document.addEventListener("submit", function (e) {
+        if (e.target.id !== "chat-form") return;
+        e.preventDefault();
+        var input = document.getElementById("chat-input");
+        var text = input.value.trim();
+        if (!text) return;
+        input.value = "";
+        handleUserText(text);
+      });
+      document.addEventListener("input", function (e) {
+        if (e.target.id === "sheet-note") state.note = e.target.value;
+      });
+      document.addEventListener("change", function (e) {
+        var t = e.target;
+        if (t.id === "auto-advance") { state.autoAdvance = t.checked; scheduleAdvance(); }
+        else if (t.getAttribute && t.getAttribute("data-alarm-time")) {
+          var a = state.alarms.find(function (x) { return x.id === Number(t.getAttribute("data-alarm-time")); });
+          if (a && t.value) { a.time = t.value; render(); }
+        } else if (t.getAttribute && t.getAttribute("data-sweet")) {
+          state.prefs[t.getAttribute("data-sweet")] = t.value;
+          setNotice("好，記住了。");
+          render();
+        }
+      });
+      var demoTimer = null;
+      function startDemoStage() {
+        clearInterval(demoTimer);
+        if (state.demoStep !== 6) return;
+        state.demoStage = 0;
+        demoTimer = setInterval(function () {
+          state.demoStage = Math.min(3, state.demoStage + 1);
+          if (state.demoStage >= 3) clearInterval(demoTimer);
+          if (state.tab === "more" && state.openPanel === "demo") render();
+        }, SIM_STAGE_MS / 2);
+      }
+      render();
+      var lastRingingId = ringingAlarm() ? ringingAlarm().id : null;
+      setInterval(function () {
+        now = new Date();
+        var ringing = ringingAlarm();
+        if (ringing && state.soundOn) {
+          var key = ringing.id + "-" + now.toDateString() + "-" + ringing.time;
+          if (state.rungKey !== key) { state.rungKey = key; beep(); }
+        }
+        var ringingId = ringing ? ringing.id : null;
+        if (ringingId !== lastRingingId) { lastRingingId = ringingId; render(); return; }
+        // 平常只更新倒數文字，不整頁重繪，避免打斷輸入與展開中的區塊
+        var next = nextOccurrence();
+        var cd = document.querySelector(".countdown");
+        if (cd && next) cd.textContent = fmtCountdown(next.at - now);
+        else if (!cd && next && !ringing) render();
+      }, 1000);
+</script>
+  </body>
+</html>
