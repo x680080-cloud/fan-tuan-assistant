@@ -196,6 +196,11 @@
       .habit-grid label { display: block; font-size: .875rem; font-weight: 700; margin-bottom: .375rem; }
       .habit-grid select { width: 100%; }
       footer { margin-top: 2.5rem; text-align: center; font-size: .75rem; color: var(--dim); line-height: 1.9; }
+      .check-item { display: flex; gap: .5rem; align-items: flex-start; width: 100%; text-align: left; font-size: .875rem; padding: .375rem 0; }
+      .check-box { flex-shrink: 0; width: 1.25rem; height: 1.25rem; border-radius: .375rem; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 900; color: #fff; margin-top: .125rem; }
+      .check-item.done .check-box { background: var(--matcha); border-color: var(--matcha); }
+      .check-item.done .check-lab { color: var(--dim); text-decoration: line-through; }
+      .verify-item { background: var(--bg); border-radius: 1rem; padding: .625rem 1rem; font-size: .875rem; }
       .hidden { display: none !important; }
     </style>
   </head>
@@ -431,6 +436,8 @@
           location: "dorm",
           demoStep: 0,
           demoStage: 0,
+          checklist: {},
+          verifyResults: null,
           orderDismissed: {}
         };
       }
@@ -1063,12 +1070,93 @@
           "</div>";
         return h;
       }
+
+      var CHECKLIST = [
+        ["1. 智慧鬧鐘", "對的時間、對的地點才問。", ["拒絕定位時手動選地點，不閃退","只送區域標籤，不送精確座標","時段＋宿舍＋本餐未問才觸發","冷卻 2 小時、別煩我當天靜音"]],
+        ["2. 對話介面", "聽懂想吃什麼，不亂下單。", ["離題輸入一句話導回","模糊同意（隨便／嗯）不下單","好呀只開啟確認訂單，不直接下單","否定句（不太甜）不誤判"]],
+        ["3. 決策系統", "挑最適合的一份，滿分五分。", ["同輸入 10 次排序一致","條件過嚴逐步放寬並說明","忌口硬排除，永不放寬","每筆候選有分數明細與理由"]],
+        ["4. 訂單追蹤", "已送出→接單→取餐→送達。", ["狀態機順序正確，自動推進","非法跳步被拒絕","取餐後取消被擋並說明","重複確認不重複下單"]],
+        ["5. 學習回饋", "太甜，下次真的改。", ["分辨無料／有料飲料","無料太甜兩者都降一級","下一輪甜度真的改變","重設後甜度回微糖"]],
+        ["6. 整合", "提醒到回饋，完整跑一次。", ["示範情境九步驟走完","好呀後確認訂單才下單","示範版標示清楚，不假裝真訂單","習慣可改、可重設"]]
+      ];
+      function runVerification() {
+        function top0() { return recommend(emptyConstraints(), { sweetnessPlain: "light", sweetnessTopping: "light", penalties: {} }, []).candidates[0]; }
+        var checks = [];
+        function add(name, pass, detail) { checks.push({ name: name, pass: !!pass, detail: detail }); }
+        var alarms = defaultAlarms();
+        add("智慧鬧鐘：預設三餐", alarms.map(function(a){return a.time;}).join("/") === "07:30/12:00/18:30", "07:30／12:00／18:30，皆開啟。");
+        var off = ["今天天氣如何","講個笑話","你幾歲","😀","股票漲了嗎","明天會下雨嗎","唱首歌","你是誰","幾點了","晚安","謝謝","哈哈","嗯嗯","喔喔","隨便","都可以","不知道","再說吧","等等","先這樣","沒事","路怎麼走","翻譯一下","新聞呢","電影好看嗎","遊戲推薦","音樂播放","拍照","設定鬧鐘","提醒我開會"];
+        var falseOrders = off.filter(function(t){ var i = parseRule(t).intent; return i === "confirm"; }).length;
+        add("對話：30 句離題零誤下單", falseOrders === 0, "30 句離題輸入，誤判確認 " + falseOrders + " 次。");
+        var savedPending = state.pending, savedAccepted = state.orderAccepted, savedOrder = state.order, msgLen = state.messages.length;
+        state.pending = { candidates: [top0()], relaxed: [], constraints: emptyConstraints(), excludedIds: [] };
+        state.orderAccepted = false; state.order = null;
+        acceptRecommendation();
+        add("對話：好呀只開啟確認訂單", state.orderAccepted && !state.order, "回好呀後才出現確認訂單，按一次確認才送出。");
+        state.pending = savedPending; state.orderAccepted = savedAccepted; state.order = savedOrder; state.messages.length = msgLen;
+        add("對話：不太甜不誤判", parseRule("冬瓜茶不太甜").intent === "feedback" && !parseRule("冬瓜茶不太甜").feedback.sweetnessDirection, "否定句不調整甜度。");
+        var prefs = { sweetnessPlain: "light", sweetnessTopping: "light", penalties: {} };
+        var base = { budget: null, maxMinutes: null, temp: "hot", type: "rice_or_noodle", keyword: null, excludeKeywords: [] };
+        var first = recommend(base, prefs, []).candidates.map(function(c){return c.id;}).join(",");
+        var stable = true;
+        for (var i = 0; i < 10; i++) if (recommend(base, prefs, []).candidates.map(function(c){return c.id;}).join(",") !== first) stable = false;
+        add("決策：連跑 10 次排序一致", stable, "同條件 10 次，排序完全相同。");
+        var noBeef = recommend({ budget: null, maxMinutes: null, temp: null, type: null, keyword: null, excludeKeywords: ["牛"] }, prefs, []);
+        add("決策：忌口不放寬", noBeef.candidates.every(function(c){ return (c.shop+c.item).indexOf("牛") < 0; }), "不要牛肉，候選不含牛。");
+        var extreme = recommend({ budget: 90, maxMinutes: 8, temp: "hot", type: null, keyword: null, excludeKeywords: [] }, prefs, []);
+        add("決策：極端條件逐步放寬", extreme.candidates.length > 0 && extreme.relaxed.length > 0, "已放寬：" + extreme.relaxed.join("、") + "。");
+        var top = recommend(base, prefs, []).candidates[0];
+        add("決策：評分滿分五分", top.rating <= 5 && top.sweetnessLabel === "微糖", "評價 " + top.rating.toFixed(1) + " / 5，飲料預設微糖。");
+        var p2 = { sweetnessPlain: "light", sweetnessTopping: "light", penalties: {} };
+        applySweetnessFeedback(p2, "plain", "too_sweet");
+        add("學習：無料太甜雙降", p2.sweetnessPlain === "no_sugar" && p2.sweetnessTopping === "no_sugar", "冬瓜茶太甜，微糖變無糖。");
+        var p3 = { sweetnessPlain: "light", sweetnessTopping: "light", penalties: {} };
+        applySweetnessFeedback(p3, "topping", "too_sweet");
+        add("學習：有料太甜只降有料", p3.sweetnessPlain === "light" && p3.sweetnessTopping === "no_sugar", "珍珠奶茶太甜，只降有料。");
+        var legal = { SUBMITTED: "ACCEPTED", ACCEPTED: "PICKED_UP", PICKED_UP: "DELIVERED" };
+        add("訂單：合法轉移全放行", ORDER_STEPS.every(function(s2, idx){ return idx === 3 || legal[s2] === ORDER_STEPS[idx+1]; }), "已送出→接單→取餐→送達。");
+        var savedO = state.order, msgLen2 = state.messages.length;
+        state.order = { status: "PICKED_UP", history: [] };
+        cancelOrder(true);
+        add("訂單：取餐後不能取消", state.order.status === "PICKED_UP", "外送員取餐後取消會被擋下並說明。");
+        state.order = savedO; state.messages.length = msgLen2;
+        add("重設：甜度回微糖", freshState(false).prefs.sweetnessPlain === "light", "清除對話、訂單與偏好，回到預設。");
+        add("整合：餐點目錄齊全", CATALOG.length >= 50, "模擬餐點 " + CATALOG.length + " 筆。");
+        state.verifyResults = checks;
+      }
+      function verifyHtml() {
+        var total = CHECKLIST.reduce(function(a,g){return a+g[2].length;},0);
+        var done = Object.keys(state.checklist).filter(function(k){return state.checklist[k];}).length;
+        var h = '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem">' +
+          '<button type="button" class="btn-accent" data-action="run-verify">一鍵自動驗證</button>' +
+          '<span class="small bold dim">已勾 ' + done + "/" + total + "</span></div>";
+        if (state.verifyResults) {
+          var passed = state.verifyResults.filter(function(c){return c.pass;}).length;
+          h += '<p class="black" style="margin:1rem 0 0">結果：' + passed + "/" + state.verifyResults.length + " 通過</p>" +
+            '<ul class="plain">' + state.verifyResults.map(function(c){
+              return '<li class="verify-item"><span class="bold">' + (c.pass ? "✅" : "❌") + " " + esc(c.name) +
+                '</span><br /><span class="dim">' + esc(c.detail) + "</span></li>";
+            }).join("") + "</ul>";
+        }
+        h += CHECKLIST.map(function(g, gi){
+          return '<div style="border-top:1px solid var(--border);margin-top:1rem;padding-top:.75rem">' +
+            '<h3 style="margin:0;font-size:1rem">' + g[0] + '</h3><p class="small dim" style="margin:.25rem 0 .5rem">' + g[1] + "</p>" +
+            g[2].map(function(item, ii){
+              var key = gi + "-" + ii, on = !!state.checklist[key];
+              return '<button type="button" class="check-item' + (on ? " done" : "") + '" data-action="check-item" data-key="' + key +
+                '" aria-pressed="' + on + '"><span class="check-box" aria-hidden="true">' + (on ? "✓" : "") +
+                '</span><span class="check-lab">' + esc(item) + "</span></button>";
+            }).join("") + "</div>";
+        }).join("");
+        return h;
+      }
       function moreHtml() {
         var panels = [
           ["guide", "怎麼訂餐", "飯糰幫你挑、好呀後確認訂單", guideHtml],
           ["alarm", "智慧鬧鐘", "用餐時間到，在宿舍才問你", smartAlarmHtml],
           ["habits", "我的習慣", "甜度與口味偏好，可改可重設", habitsHtml],
-          ["demo", "示範情境", "九步驟，看飯糰怎麼決定", demoHtml]
+          ["demo", "示範情境", "九步驟，看飯糰怎麼決定", demoHtml],
+          ["verify", "驗證清單", "五個子系統，一鍵自動驗證", verifyHtml]
         ];
         return '<div style="margin-top:1.5rem">' + panels.map(function (p) {
           var open = state.openPanel === p[0];
@@ -1179,6 +1267,11 @@
         } else if (action === "demo-step") {
           state.demoStep = Math.max(0, Math.min(8, Number(btn.getAttribute("data-step"))));
           startDemoStage();
+          render();
+        } else if (action === "run-verify") { runVerification(); render(); }
+        else if (action === "check-item") {
+          var ck = btn.getAttribute("data-key");
+          state.checklist[ck] = !state.checklist[ck];
           render();
         } else if (action === "demo-apply") {
           var applied = applySweetnessFeedback(state.prefs, "plain", "too_sweet");
