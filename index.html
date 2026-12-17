@@ -1018,7 +1018,7 @@ function tabsHtml(){
 function chipsForState(){
   if(state.sessionState==="WAITING_CONFIRM"){
     if(state.pending&&state.pending.askTemp)return["算了"];
-    if(!state.orderAccepted)return state.offerGiveUp?["好呀","換一個","算了"]:["好呀","換一個"];
+    if(!state.orderAccepted)return state.offerGiveUp?["好呀","算了"]:["好呀","換一個"];
     return["確認訂單","換一個"];
   }
   if(state.sessionState==="ORDERED"){
@@ -1293,9 +1293,9 @@ function runVerification(){
   var savedPending=state.pending,savedAccepted=state.orderAccepted,savedGiveUp=state.offerGiveUp,savedSession=state.sessionState,savedQty=state.quantity,savedNote=state.note,savedMsgLen=state.messages.length;
   state.pending={candidates:[{id:"verify",shop:"測試店",item:"測試餐"}]};state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="WAITING_CONFIRM";
   var giveUpChips=chipsForState();giveUpRecommendation();
-  var giveUpOk=giveUpChips.indexOf("算了")>=0&&giveUpChips.indexOf("好呀")>=0&&!state.pending&&!state.orderAccepted&&!state.offerGiveUp&&state.sessionState==="IDLE";
+  var giveUpOk=giveUpChips.indexOf("算了")>=0&&giveUpChips.indexOf("好呀")>=0&&giveUpChips.indexOf("換一個")<0&&!state.pending&&!state.orderAccepted&&!state.offerGiveUp&&state.sessionState==="IDLE";
   state.pending=savedPending;state.orderAccepted=savedAccepted;state.offerGiveUp=savedGiveUp;state.sessionState=savedSession;state.quantity=savedQty;state.note=savedNote;state.messages.length=savedMsgLen;
-  add("對話：沒有其他店可算了",giveUpOk,"換不到店時有「好呀／換一個／算了」，點算了清除推薦，之後好呀不確認舊推薦");
+  add("對話：沒有其他店可算了",giveUpOk,"換不到店時只有「好呀／算了」，點算了清除推薦，之後好呀不確認舊推薦");
   add("餐別依時間",mealNameByHour(7)==="早餐"&&mealNameByHour(10)==="早午餐"&&mealNameByHour(12)==="午餐"&&mealNameByHour(15)==="點心"&&mealNameByHour(18)==="晚餐"&&mealNameByHour(23)==="宵夜","早餐／早午餐／午餐／點心／晚餐／宵夜");
   state.verifyResults=results;
   return results;
