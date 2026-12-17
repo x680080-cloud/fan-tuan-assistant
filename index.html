@@ -715,7 +715,7 @@ function handleUserText(raw){
   var inMeal=state.sessionState==="EATING"||state.sessionState==="FEEDBACK";
   var feedbackLike=/吃完|吃飽|太甜|太淡|不夠甜|剛剛好|太冰|不夠冰|太辣|分量太少|份量太少|太貴|很好吃|好吃|普通|不好吃|難吃|不喜歡這間店/.test(text);
   if(inMeal&&feedbackLike&&!/想吃|推薦|再來一份|還想吃/.test(text)){handleFeedbackText(text);render();scrollChat();return;}
-  if(/別煩我|不要吵|今天先不打擾|先不點餐|不想點餐|不用了/.test(text)){
+  if(/別煩我|不要吵|今天先不打擾|今天先不吃|今天不吃|先不點餐|不想點餐|不用了/.test(text)){
     state.sessionState="IDLE";state.pending=null;
     pushMsg("assistant","好的，今天先不打擾你。有需要再找我。");render();scrollChat();return;
   }
@@ -855,9 +855,9 @@ function heroHtml(){
     h+='<h1 class="big">到吃飯時間囉！</h1><p class="sub">'+esc(ring?ring.label:"")+"時間到了，今天想吃點什麼？</p>";
     h+='<div class="chips" style="justify-content:center">'+
       '<button type="button" class="chip" data-action="ring-order">叫外送</button>'+
-      '<button type="button" class="chip" data-action="ring-eaten">已經吃過</button>'+
+      '<button type="button" class="chip" data-action="ring-eaten">我已經吃過了</button>'+
       '<button type="button" class="chip" data-action="ring-snooze">稍後提醒</button>'+
-      '<button type="button" class="chip" data-action="ring-skip">今天不吃</button></div>';
+      '<button type="button" class="chip" data-action="ring-skip">今天先不吃</button></div>';
   }else if(next){
     h+="<h1>下一餐 · "+esc(next.alarm.label)+" "+next.alarm.time+"</h1>";
     h+='<p class="countdown">'+fmtCountdown(next.at-now)+"</p>";
@@ -1304,15 +1304,15 @@ document.addEventListener("click",function(e){
   else if(action==="ring-order"){state.ringingId=null;directOrder();}
   else if(action==="ring-eaten"){
     if(state.ringingId)state.logs[state.ringingId]="eaten";
-    state.ringingId=null;pushMsg("assistant","原來已經吃過了，那我就不打擾你啦。");render();scrollChat();
+    state.ringingId=null;handleUserText("我已經吃過了");
   }
   else if(action==="ring-snooze"){
     if(state.ringingId)state.snoozedUntil[state.ringingId]=Date.now()+10*60000;
-    state.ringingId=null;pushMsg("assistant","好，那我晚點再提醒你。");render();scrollChat();
+    state.ringingId=null;handleUserText("稍後提醒");
   }
   else if(action==="ring-skip"){
     if(state.ringingId)state.logs[state.ringingId]="skipped";
-    state.ringingId=null;pushMsg("assistant","好的，今天先不打擾你。");render();scrollChat();
+    state.ringingId=null;handleUserText("今天先不吃");
   }
 });
 /* 鬧鐘檢查：到時間只響訊息通知聲（有開聲音才響），沒有鬧鐘鈴聲 */
