@@ -409,7 +409,7 @@ var REAL_CATALOG=[
  real("有料食堂 中原旗艦店","麻辣鴨血豆腐",180,4.7,25,"hot","other",""),
  real("肯德基KFC 中壢環中東二店","炸雞餐",190,null,20,"hot","other",""),
  real("八方雲集 中壢中原店","韓式辣味鍋貼",95,4.7,15,"hot","other",""),
- real("麥當勞 中壢環中東 McDonald's S338","勁辣雞腿堡套餐",195,4.8,20,"hot","other",""),
+ real("麥當勞 中壢環中東 McDonald's S338","無敵豬肉滿福堡套餐＋薯餅＋雞塊＋蜂蜜奶茶",195,4.8,20,"hot","other","蜂蜜奶茶"),
  real("飛馬單章魚燒 中原店","起司章魚燒",85,4.9,15,"hot","other",""),
  real("白毛阿伯碳烤 中原夜市店","雞腿肉串",60,4.2,20,"hot","other",""),
  real("麥味登 中壢中原大學店","超厚雞肉起司滿分堡",85,4.7,15,"hot","other",""),
@@ -723,7 +723,8 @@ function defaultFavorites(){return[
   {id:4,shop:"超二代飯糰",item:"味島香鬆飯糰加鮪魚（不要油條、多點香鬆）＋超大飯糰加荷包蛋、加豬排、加培根、加辣",count:3},
   {id:5,shop:"中原夜市 MRK第一鹽酥雞",item:"無骨鹹酥雞＋雞蛋豆腐＋地瓜梅粉",count:3},
   {id:6,shop:"有料食堂 中原旗艦店",item:"麻辣鴨血豆腐",count:2},
-  {id:7,shop:"肯德基KFC 中壢環中東二店",item:"炸雞餐",count:2}];}
+  {id:7,shop:"肯德基KFC 中壢環中東二店",item:"炸雞餐",count:2},
+  {id:8,shop:"麥當勞 中壢環中東 McDonald's S338",item:"無敵豬肉滿福堡套餐＋薯餅＋雞塊＋蜂蜜奶茶",count:0}];}
 var state=null,noticeTimer=null,advanceTimer=null,audioCtx=null,audioUnlocked=false;
 function freshState(keep){
   var prev=state;
@@ -733,7 +734,7 @@ function freshState(keep){
     logs:{},snoozedUntil:{},soundOn:prev?prev.soundOn:DEFAULT_SOUND_ON,rungKey:"",ringingId:null,
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,offerGiveUp:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
-    favorites:keep&&prev?prev.favorites:defaultFavorites(),favSeq:keep&&prev?prev.favSeq:7,
+    favorites:keep&&prev?prev.favorites:defaultFavorites(),favSeq:keep&&prev?prev.favSeq:8,
     drawnFavId:keep&&prev?prev.drawnFavId:null,favDrawing:false,favDrawDisplayId:null,favForm:null,
     simTime:"now",simLoc:prev?prev.simLoc:"unset",simResult:"",simAsking:false,simTargetMinutes:null,
     place:prev?prev.place:"unset",dormSet:prev?prev.dormSet:false,dormCoord:prev?prev.dormCoord:null,
@@ -2222,19 +2223,19 @@ function runVerification(){
   state.mode=savedMode2;state.pending=savedPending2;state.sessionState=savedSession2;state.orderAccepted=savedAccepted2;state.offerGiveUp=savedGiveUp2;
   add("與空間對齊基準",DEFAULT_MODE==="sim"&&DEFAULT_SOUND_ON===true
     &&sukiya[0].item==="牛丼（MEGA超大碗）"&&sukiya[0].price===260&&sukiya[0].drinkName==="味噌湯"
-    &&mrk[0].price===220&&!mrk[0].drinkName&&REAL_CATALOG.filter(function(c){return c.drinkName&&!c.drinkOnly;}).length===2
+    &&mrk[0].price===220&&!mrk[0].drinkName&&REAL_CATALOG.filter(function(c){return c.drinkName&&!c.drinkOnly;}).length===3
     &&isOpen(fam,new Date(2026,11,18,12,0))===null&&famSpec&&famSpec.status==="unverified"
     &&effectiveTotal({price:80,fee:20,minOrder:100,promoOff:0,drinkName:""},emptyConstraints(),1)===120
     &&effectiveTotal({price:80,fee:20,minOrder:100,promoOff:0,drinkName:""},Object.assign(emptyConstraints(),{pickup:true}),1)===80
     &&budgetChips.indexOf("放寬預算")>=0&&budgetChips.indexOf("改自取")>=0
     &&SIM_CATALOG.length===15&&SIM_CATALOG[0].price===150&&DEMO[5][2][0][1].indexOf("150 元")>=0&&CHECKLIST.length===8,
-    "預設模擬模式、通知聲預設開（互動後才解鎖、切換不響）；真實目錄常訂品項價格統一、只有 21Plus 蜂蜜綠茶與 SUKIYA 味噌湯附飲料/湯；全家營業時間未查證不推薦、指定明說；預算含外送費與低消、改自取免外送費與低消、放寬到 300 快捷在對話列；模擬 15 家、劉阿豪 150 元、驗證清單 8 項");
+    "預設模擬模式、通知聲預設開（互動後才解鎖、切換不響）；真實目錄常訂品項價格統一、附飲料/湯只有 21Plus 蜂蜜綠茶、SUKIYA 味噌湯與麥當勞蜂蜜奶茶（無敵豬肉滿福堡套餐＋薯餅＋雞塊，參考價以平台為準）；全家營業時間未查證不推薦、指定明說；預算含外送費與低消、改自取免外送費與低消、放寬到 300 快捷在對話列；模擬 15 家、劉阿豪 150 元、驗證清單 8 項");
   /* 訂餐幫手＋常訂清單（照空間版，鬧鐘分頁） */
   var svFav={favorites:state.favorites,favSeq:state.favSeq,drawnFavId:state.drawnFavId,favForm:state.favForm,
     mode:state.mode,platform:state.platform,pending:state.pending,accepted:state.orderAccepted,giveUp:state.offerGiveUp,
     session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,tab:state.tab,msgLen:state.messages.length,
     last:state.lastConstraints,notice:state.notice,noticeKind:state.noticeKind};
-  state.favorites=defaultFavorites();state.favSeq=7;state.drawnFavId=1;state.favForm=null;state.order=null;
+  state.favorites=defaultFavorites();state.favSeq=8;state.drawnFavId=1;state.favForm=null;state.order=null;
   var favNoon=new Date(2026,11,18,12,0); /* 週五中午，21Plus 營業中 */
   var favHtml=alarmsHtml(favNoon);
   var favUiOk=favHtml.indexOf("訂餐幫手")>=0&&favHtml.indexOf("＋ 加常訂")>=0
@@ -2244,9 +2245,10 @@ function runVerification(){
     &&favHtml.indexOf("從你的常訂清單抽一家")>=0
     &&favHtml.indexOf("21Plus風味館烤雞炸雞專門店 · 手撕雞飯餐（椒麻）")>=0
     &&favHtml.indexOf("再抽一次")>=0&&favHtml.indexOf("🍙 直接點餐")>=0
-    &&state.favorites.length===7&&state.favorites.map(function(f){return f.count;}).join(",")==="7,5,4,3,3,2,2"
+    &&state.favorites.length===8&&state.favorites.map(function(f){return f.count;}).join(",")==="7,5,4,3,3,2,2,0"
+    &&favHtml.indexOf("麥當勞 中壢環中東")>=0&&favHtml.indexOf("無敵豬肉滿福堡套餐＋薯餅＋雞塊＋蜂蜜奶茶")>=0
     &&favHtml.indexOf("Uber Eats 常訂 7 次")>=0&&favHtml.indexOf("肯德基KFC 中壢環中東二店")>=0
-    &&favHtml.split("複製訊息").length-1===7&&favHtml.split("編輯").length-1===7&&favHtml.split("刪除").length-1===7;
+    &&favHtml.split("複製訊息").length-1===8&&favHtml.split("編輯").length-1===8&&favHtml.split("刪除").length-1===8;
   /* 還沒抽：今天吃什麼好呢？＋幫我決定；抽取中只輪播可抽池、停下才顯示直接點餐 */
   state.drawnFavId=null;
   var favInitHtml=alarmsHtml(favNoon);
@@ -2266,13 +2268,13 @@ function runVerification(){
   for(var di=0;di<12;di++){var df=drawFavorite(favNoon);if(!df||df.id===prevDrawn){drawOk=false;break;}prevDrawn=df.id;}
   state.favForm={mode:"add",shop:"",item:""};
   var addedFav=saveFavorite("測試常訂店","測試餐點");
-  var crudOk=!!addedFav&&state.favorites.length===8&&!state.favForm;
+  var crudOk=!!addedFav&&state.favorites.length===9&&!state.favForm;
   state.favForm={mode:"edit",id:addedFav.id,shop:addedFav.shop,item:addedFav.item};
   var editedFav=saveFavorite("測試常訂店改","新品項");
   crudOk=crudOk&&editedFav.shop==="測試常訂店改"&&editedFav.item==="新品項";
   var copyText=copyFavorite(editedFav);
   crudOk=crudOk&&copyText==="測試常訂店改 新品項"&&state.notice.indexOf("已複製")>=0&&state.noticeKind==="ok";
-  crudOk=crudOk&&deleteFavorite(addedFav.id)&&state.favorites.length===7;
+  crudOk=crudOk&&deleteFavorite(addedFav.id)&&state.favorites.length===8;
   /* 模擬模式點直接點餐：切真實平台 Uber Eats 推薦抽到的常訂店，好呀照常 */
   state.mode="sim";state.platform="ubereats";state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";state.lastConstraints=null;
   var sukiyaFav=state.favorites.filter(function(f){return f.shop.indexOf("SUKIYA")>=0;})[0];
@@ -2322,7 +2324,7 @@ function runVerification(){
   state.offerGiveUp=svFav.giveUp;state.sessionState=svFav.session;state.quantity=svFav.qty;state.note=svFav.note;
   state.order=svFav.order;state.tab=svFav.tab;state.lastConstraints=svFav.last;state.notice=svFav.notice;state.noticeKind=svFav.noticeKind;
   state.messages.length=svFav.msgLen;clearTimeout(advanceTimer);
-  add("訂餐幫手：常訂清單",favUiOk&&favAnimOk&&drawOk&&crudOk&&favOrderOk&&soonOk,"鬧鐘分頁下方訂餐幫手與常訂清單為兩個獨立區塊（各自標題、明顯間隔，＋加常訂在常訂清單標題旁）；從你的常訂清單抽一家、今天吃什麼好呢？按幫我決定/再抽一次店名在可抽池快速輪播約 1 秒逐漸變慢停在抽中店家，停下才顯示再抽一次/直接點餐；只抽該時段有營業或 60 分鐘內快開的（顯示快開了幾點開、再抽不重複上一家、休息中不抽），全部休息明說現在常訂都休息與最早開的店家時間；常訂 7 家次數與複製訊息/編輯/刪除；新增編輯刪除與複製綠字提示；模擬模式點直接點餐切真實平台 Uber Eats 推薦該店進好呀確認，快開先提示幾點開不假裝可訂，休息明說給換一家/算了");
+  add("訂餐幫手：常訂清單",favUiOk&&favAnimOk&&drawOk&&crudOk&&favOrderOk&&soonOk,"鬧鐘分頁下方訂餐幫手與常訂清單為兩個獨立區塊（各自標題、明顯間隔，＋加常訂在常訂清單標題旁）；從你的常訂清單抽一家、今天吃什麼好呢？按幫我決定/再抽一次店名在可抽池快速輪播約 1 秒逐漸變慢停在抽中店家，停下才顯示再抽一次/直接點餐；只抽該時段有營業或 60 分鐘內快開的（顯示快開了幾點開、再抽不重複上一家、休息中不抽），全部休息明說現在常訂都休息與最早開的店家時間；常訂 8 家（含麥當勞早餐無敵豬肉滿福堡套餐＋薯餅＋雞塊＋蜂蜜奶茶，不編造次數）與複製訊息/編輯/刪除；新增編輯刪除與複製綠字提示；模擬模式點直接點餐切真實平台 Uber Eats 推薦該店進好呀確認，快開先提示幾點開不假裝可訂，休息明說給換一家/算了");
   /* 各時段推薦池：只推該時段有營業，休息/未查證不推 */
   var mealPoolsOk=REAL_CATALOG.length===48;
   var mealPoolDetail=[];
