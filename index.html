@@ -206,7 +206,7 @@
       .verify-item { background: var(--bg); border-radius: 1rem; padding: .625rem 1rem; font-size: .875rem; }
       .hidden { display: none !important; }
     
-      .meta-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;letter-spacing:-.02em;color:var(--dim);margin-top:.2rem;max-width:100%}
+      .meta-line{white-space:nowrap;font-size:clamp(.72rem,3.55vw,.875rem);letter-spacing:-.01em;color:var(--dim);margin-top:.2rem;max-width:100%}
       .mode-box{margin-top:.6rem;width:100%;max-width:15rem;background:var(--surface);border-radius:.75rem;padding:.35rem;box-shadow:inset 0 0 0 1px var(--border)}
       .seg{display:grid;grid-template-columns:1fr 1fr;gap:.15rem;background:var(--bg);padding:.15rem;border-radius:999px}
       .seg button{border-radius:999px;padding:.28rem .5rem;font-size:.75rem;font-weight:800;color:var(--dim)}
@@ -882,8 +882,8 @@ function candidateHtml(c,rank){
       Math.min(100,b[1]/b[2]*100)+'%"></div></div><span class="val">'+(b[1]/b[2]*5).toFixed(1)+" / 5</span></div>";
   }).join("");
   var open=isOpen(c);
-  var feeLabel=(c.fee||0)===0?"免運費":"外送費"+c.fee+"元";
-  var meta="含外送"+c.total+"元·"+(c.distanceM?(c.distanceM>=1000?(c.distanceM/1000).toFixed(1)+"公里":c.distanceM+"公尺")+"·":"")+"約"+c.etaMinutes+"分鐘·"+feeLabel;
+  var feeLabel=(c.fee||0)===0?"免運費":"外送費 "+c.fee+" 元";
+  var meta="含外送 "+c.total+" 元 · "+(c.distanceM?(c.distanceM>=1000?(c.distanceM/1000).toFixed(1)+" 公里":c.distanceM+" 公尺")+" · ":"")+"約 "+c.etaMinutes+" 分鐘 · "+feeLabel;
   var info=hoursOf(c);
   var hoursLabel=info?info.label:"營業時間以平台為準";
   var openLabel=open===true?"營業中":open===false?"現在休息":"營業時間以平台為準";
@@ -1004,7 +1004,7 @@ function alarmsHtml(){
   h+='<div class="card" style="margin-top:1rem"><h3>訂餐幫手</h3><p class="small dim">想不到吃什麼？抽一家看看。</p>';
   if(state.drawn){
     h+='<p class="black" style="margin:.75rem 0 0">'+esc(state.drawn.shop)+" · "+esc(state.drawn.item)+'</p>'+
-       '<p class="meta-line">含外送'+totalOf(state.drawn,1)+"元·約"+state.drawn.etaMinutes+"分鐘·"+((state.drawn.fee||0)===0?"免運費":"外送費"+state.drawn.fee+"元")+"</p>"+
+       '<p class="meta-line">含外送 '+totalOf(state.drawn,1)+" 元 · 約 "+state.drawn.etaMinutes+" 分鐘 · "+((state.drawn.fee||0)===0?"免運費":"外送費 "+state.drawn.fee+" 元")+"</p>"+
        '<div class="chips"><button type="button" class="btn-accent" data-action="draw-order">🍙 直接點餐</button>'+
        '<button type="button" class="btn-soft" data-action="draw">再抽一次</button></div>';
   }else{
