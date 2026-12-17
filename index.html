@@ -551,7 +551,7 @@ var replySeq=0;
 function pick(arr){replySeq+=1;return arr[(replySeq-1)%arr.length];}
 /* ---------- 狀態（只存在分頁，不另外保存） ---------- */
 var DAY_LABEL=["日","一","二","三","四","五","六"];
-var STATE_LABEL={IDLE:"待命",WAITING_CONFIRM:"等待確認",ORDERED:"訂單進行中",EATING:"用餐中",FEEDBACK:"口味回饋"};
+var STATE_LABEL={IDLE:"待命",ASKING:"詢問中",WAITING_CONFIRM:"等待確認",ORDERED:"訂單進行中",EATING:"用餐中",FEEDBACK:"口味回饋"};
 var ORDER_STEPS=["SUBMITTED","ACCEPTED","PREPARING","READY","PICKED_UP","DELIVERED"];
 var STEP_LABEL={SUBMITTED:"已送出",ACCEPTED:"商家接單",PREPARING:"製作中",READY:"餐點完成",PICKED_UP:"外送員取餐",DELIVERED:"已送達",CANCELLED:"已取消"};
 var STEP_MSG={
@@ -576,7 +576,7 @@ function freshState(keep){
     logs:{},snoozedUntil:{},soundOn:prev?prev.soundOn:false,rungKey:"",ringingId:null,
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,offerGiveUp:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
-    simTime:"now",simLoc:"dorm",simResult:"",
+    simTime:"now",simLoc:"dorm",simResult:"",simAsking:false,
     platform:prev?prev.platform:"ubereats",
     prefs:keep&&prev?prev.prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
     checklist:{},verifyResults:null,demoStep:0
@@ -797,6 +797,7 @@ function handleUserText(raw){
   var text=String(raw||"").trim();
   if(!text){pushMsg("assistant","想不到要吃什麼也沒關係，我可以幫你推薦。");render();return;}
   pushMsg("user",text);
+  if(state.sessionState==="ASKING"){state.sessionState="IDLE";state.simAsking=false;}
   var inMeal=state.sessionState==="EATING"||state.sessionState==="FEEDBACK";
   var feedbackLike=/吃完|吃飽|太甜|太淡|不夠甜|剛剛好|太冰|不夠冰|太辣|分量太少|份量太少|太貴|很好吃|好吃|普通|不好吃|難吃|不喜歡這間店/.test(text);
   if(inMeal&&feedbackLike&&!/想吃|推薦|再來一份|還想吃/.test(text)){handleFeedbackText(text);render();scrollChat();return;}
@@ -935,6 +936,31 @@ function scrollChat(){
     if(el)el.scrollTop=el.scrollHeight;
   });
 }
+function simulateReminder(simTime,simLoc){
+  var when=new Date();
+  if(simTime&&simTime!=="now"){var parts=simTime.split(":");when.setHours(Number(parts[0]),Number(parts[1]),0,0);}
+  var h=when.getHours()*60+when.getMinutes();
+  var inWindow=(h>=mins(7)&&h<=mins(9))||(h>=mins(11,30)&&h<=mins(13,30))||(h>=mins(17,30)&&h<=mins(19,30))||h>=mins(22)||h<mins(2);
+  state.tab="home";state.simResult="";
+  if(simLoc==="outside"){
+    state.simAsking=false;if(state.sessionState==="ASKING")state.sessionState="IDLE";
+    pushMsg("assistant","（模擬）你現在好像不在宿舍附近，今天還需要我提醒你吃飯嗎？");
+  }else if(simLoc==="unknown"){
+    state.simAsking=false;if(state.sessionState==="ASKING")state.sessionState="IDLE";
+    pushMsg("assistant","（模擬）我先確認一下，你現在在宿舍附近嗎？在的話我再提醒你叫外送。");
+  }else if(inWindow){
+    state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;
+    state.sessionState="ASKING";state.simAsking=true;
+    pushMsg("assistant","（模擬）到吃飯時間囉！今天想吃點什麼？");
+  }else{
+    state.simAsking=false;if(state.sessionState==="ASKING")state.sessionState="IDLE";
+    pushMsg("assistant","（模擬）還沒到用餐時間，先不打擾你。到了我會提醒。");
+  }
+  render();
+  var sec=document.getElementById("chat-order");
+  if(sec&&typeof sec.scrollIntoView==="function")sec.scrollIntoView({behavior:"smooth",block:"start"});
+  scrollChat();
+}
 function directOrder(drawnItem){
   state.tab="home";setNotice("");
   if(state.sessionState==="ORDERED"){
@@ -1010,6 +1036,7 @@ function tabsHtml(){
   }).join("")+"</nav>";
 }
 function chipsForState(){
+  if(state.sessionState==="ASKING")return["直接點餐，幫我挑一餐","稍後提醒","今天先不吃","我已經吃過了"];
   if(state.sessionState==="WAITING_CONFIRM"){
     if(state.pending&&state.pending.askTemp)return["算了"];
     if(!state.orderAccepted)return state.offerGiveUp?["好呀","算了"]:["好呀","換一個"];
@@ -1187,7 +1214,6 @@ function smartHtml(){
   h+='<label class="sim-field"><span>模擬位置</span><select id="sim-loc">'+
     locs.map(function(t){return'<option value="'+t[0]+'"'+(state.simLoc===t[0]?" selected":"")+">"+t[1]+"</option>";}).join("")+"</select></label></div>";
   h+='<div class="chips"><button type="button" class="btn-accent" data-action="sim-remind">試試看會不會提醒</button></div>';
-  if(state.simResult)h+='<p class="note-box">'+esc(state.simResult)+"</p>";
   return h;
 }
 function habitsHtml(){
@@ -1310,6 +1336,17 @@ function runVerification(){
   add("餐別依時間",mealNameByHour(7)==="早餐"&&mealNameByHour(10)==="早午餐"&&mealNameByHour(12)==="午餐"&&mealNameByHour(15)==="點心"&&mealNameByHour(18)==="晚餐"&&mealNameByHour(23)==="宵夜","早餐／早午餐／午餐／點心／晚餐／宵夜");
   var recordsHtml=mealRecordsHtml();
   add("用餐紀錄",MEAL_RECORDS.length===7&&MEAL_RECORDS.map(function(r){return r[2];}).join(",")==="7,5,4,3,3,2,2"&&recordsHtml.indexOf("Uber Eats 最近 30 筆（11/10–12/17）")>=0,"常訂 7 家次數正確，只顯示紀錄摘要");
+  var savedTab=state.tab,savedSimAsking=state.simAsking,alarmsBefore=JSON.stringify(state.alarms);
+  state.tab="more";simulateReminder("12:00","dorm");
+  var simOk=state.tab==="home"&&state.sessionState==="ASKING"&&state.messages[state.messages.length-1].text==="（模擬）到吃飯時間囉！今天想吃點什麼？"&&chipsForState().join(",")==="直接點餐，幫我挑一餐,稍後提醒,今天先不吃,我已經吃過了";
+  simulateReminder("12:00","outside");
+  simOk=simOk&&state.messages[state.messages.length-1].text==="（模擬）你現在好像不在宿舍附近，今天還需要我提醒你吃飯嗎？";
+  simulateReminder("12:00","unknown");
+  simOk=simOk&&state.messages[state.messages.length-1].text==="（模擬）我先確認一下，你現在在宿舍附近嗎？在的話我再提醒你叫外送。";
+  simulateReminder("15:00","dorm");
+  simOk=simOk&&state.messages[state.messages.length-1].text==="（模擬）還沒到用餐時間，先不打擾你。到了我會提醒。"&&JSON.stringify(state.alarms)===alarmsBefore;
+  state.tab=savedTab;state.simAsking=savedSimAsking;state.sessionState=savedSession;state.pending=savedPending;state.orderAccepted=savedAccepted;state.offerGiveUp=savedGiveUp;state.messages.length=savedMsgLen;
+  add("智慧鬧鐘模擬跳對話",simOk,"模擬提醒切到首頁對話呈現，詢問狀態給可點快捷，不改鬧鐘設定");
   state.verifyResults=results;
   return results;
 }
@@ -1454,15 +1491,7 @@ document.addEventListener("click",function(e){
   else if(action==="sim-remind"){
     var timeSel=document.getElementById("sim-time"),locSel=document.getElementById("sim-loc");
     state.simTime=timeSel?timeSel.value:"now";state.simLoc=locSel?locSel.value:"dorm";
-    var when=new Date();
-    if(state.simTime!=="now"){var parts=state.simTime.split(":");when.setHours(Number(parts[0]),Number(parts[1]),0,0);}
-    var h=when.getHours()*60+when.getMinutes();
-    var inWindow=(h>=mins(7)&&h<=mins(9))||(h>=mins(11,30)&&h<=mins(13,30))||(h>=mins(17,30)&&h<=mins(19,30))||h>=mins(22)||h<mins(2);
-    if(state.simLoc==="outside")state.simResult="你現在好像不在宿舍附近，今天還需要我提醒你吃飯嗎？";
-    else if(state.simLoc==="unknown")state.simResult="我先確認一下，你現在在宿舍附近嗎？在的話我再提醒你叫外送。";
-    else if(inWindow){state.simResult="會提醒：到吃飯時間囉！今天想吃點什麼？";playNoticeSound();}
-    else state.simResult="還沒到用餐時間，先不打擾你。到了我會提醒。";
-    render();
+    simulateReminder(state.simTime,state.simLoc);
   }
   else if(action==="demo"){state.demoStep=Number(btn.getAttribute("data-i"));render();}
   else if(action==="demo-prev"){state.demoStep=Math.max(0,state.demoStep-1);render();}
