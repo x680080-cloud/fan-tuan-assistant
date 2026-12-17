@@ -630,7 +630,7 @@ function doRecommend(constraints,excludedIds,prefix){
   var result=recommend(constraints,state.prefs,excludedIds||[]);
   if(result.allExcluded){
     state.pending=null;state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="IDLE";
-    pushMsg("assistant","目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？忌口我不會放寬喔。不要就回「算了」先不訂。");
+    pushMsg("assistant","目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？忌口我不會放寬喔。");
     return;
   }
   if(result.askTemp){
@@ -642,10 +642,10 @@ function doRecommend(constraints,excludedIds,prefix){
   if(!result.candidates.length){
     if(state.pending&&state.pending.candidates.length){
       var kept=state.pending.candidates[0];state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="WAITING_CONFIRM";
-      pushMsg("assistant","現在沒有其他營業中的店可以換了，先保留剛剛的推薦："+kept.shop+"的"+kept.item+"。要這家回「好呀」，不要回「算了」先不訂。");
+      pushMsg("assistant","現在沒有其他營業中的店可以換了，先保留剛剛的推薦："+kept.shop+"的"+kept.item+"。要這家回「好呀」。");
     }else{
       state.pending=null;state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="IDLE";
-      pushMsg("assistant",result.allClosed?"現在沒有營業中的店，晚點再來看看，或回「算了」先不訂。":"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？不要就回「算了」先不訂。");
+      pushMsg("assistant",result.allClosed?"現在沒有營業中的店，晚點再來看看。":"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？");
     }
     return;
   }
