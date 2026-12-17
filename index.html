@@ -653,6 +653,15 @@ function defaultAlarms(){return[
   {id:2,label:"午餐",mealType:"lunch",time:"12:00",lead:30,enabled:true},
   {id:3,label:"晚餐",mealType:"dinner",time:"18:30",lead:45,enabled:true}];}
 var DEFAULT_MODE="sim",DEFAULT_SOUND_ON=true; /* 與空間一致：預設模擬模式、通知聲預設開 */
+/* 常訂清單（與空間一致；網站重新整理重來，刻意差異） */
+function defaultFavorites(){return[
+  {id:1,shop:"21Plus風味館烤雞炸雞專門店",item:"手撕雞飯餐（椒麻）",count:7},
+  {id:2,shop:"咖丼咖丼 中原總店",item:"日式牛肉咖哩飯",count:5},
+  {id:3,shop:"すき家 SUKIYA 中壢中原店",item:"牛丼（MEGA超大碗）",count:4},
+  {id:4,shop:"超二代飯糰",item:"飯糰加蛋加豬排",count:3},
+  {id:5,shop:"中原夜市 MRK第一鹽酥雞",item:"無骨鹹酥雞＋雞蛋豆腐＋地瓜梅粉",count:3},
+  {id:6,shop:"有料食堂 中原旗艦店",item:"麻辣鴨血豆腐",count:2},
+  {id:7,shop:"肯德基KFC 中壢環中東二店",item:"炸雞餐",count:2}];}
 var state=null,noticeTimer=null,advanceTimer=null,audioCtx=null,audioUnlocked=false;
 function freshState(keep){
   var prev=state;
@@ -662,6 +671,8 @@ function freshState(keep){
     logs:{},snoozedUntil:{},soundOn:prev?prev.soundOn:DEFAULT_SOUND_ON,rungKey:"",ringingId:null,
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,offerGiveUp:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
+    favorites:keep&&prev?prev.favorites:defaultFavorites(),favSeq:keep&&prev?prev.favSeq:7,
+    drawnFavId:keep&&prev?prev.drawnFavId:1,favForm:null,
     simTime:"now",simLoc:"dorm",simResult:"",simAsking:false,
     mode:prev?prev.mode:DEFAULT_MODE,platform:prev?prev.platform:"ubereats",
     prefs:keep&&prev?prev.prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
@@ -1254,6 +1265,77 @@ function simulateReminder(simTime,simLoc){
   if(sec&&typeof sec.scrollIntoView==="function")sec.scrollIntoView({behavior:"smooth",block:"start"});
   scrollChat();
 }
+/* ---------- 訂餐幫手：常訂清單抽一家 ---------- */
+function drawnFavorite(){
+  var f=state.favorites.filter(function(x){return x.id===state.drawnFavId;})[0];
+  return f||state.favorites[0]||null;
+}
+function drawFavorite(){
+  if(!state.favorites.length){state.drawnFavId=null;return null;}
+  var pool=state.favorites.filter(function(x){return x.id!==state.drawnFavId;});
+  if(!pool.length)pool=state.favorites; /* 只剩一家就抽那家 */
+  var pickFav=pool[Math.floor(Math.random()*pool.length)];
+  state.drawnFavId=pickFav.id;
+  return pickFav;
+}
+function copyFavorite(fav){
+  var text=fav.shop+" "+fav.item;
+  try{
+    if(typeof navigator!=="undefined"&&navigator.clipboard&&navigator.clipboard.writeText){
+      var pr=navigator.clipboard.writeText(text);
+      if(pr&&pr.catch)pr.catch(function(){});
+    }else if(typeof document!=="undefined"&&document.createElement){
+      var ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);
+      ta.select();document.execCommand("copy");document.body.removeChild(ta);
+    }
+  }catch(e){}
+  setNotice("已複製："+text+"。");
+  return text;
+}
+function saveFavorite(shop,item){
+  shop=String(shop||"").trim();item=String(item||"").trim();
+  if(!shop||!item){setNotice("店名和品項都要填喔。","warn");return null;}
+  var form=state.favForm;
+  if(form&&form.mode==="edit"){
+    var f=state.favorites.filter(function(x){return x.id===form.id;})[0];
+    if(f){f.shop=shop;f.item=item;state.favForm=null;setNotice("常訂改好了。");return f;}
+  }
+  state.favSeq+=1;
+  var nf={id:state.favSeq,shop:shop,item:item,count:0};
+  state.favorites.push(nf);state.favForm=null;
+  if(!drawnFavorite())state.drawnFavId=nf.id;
+  setNotice("加到常訂了。");
+  return nf;
+}
+function deleteFavorite(id){
+  var before=state.favorites.length;
+  state.favorites=state.favorites.filter(function(x){return x.id!==id;});
+  if(state.drawnFavId===id)state.drawnFavId=state.favorites.length?state.favorites[0].id:null;
+  if(state.favForm&&state.favForm.id===id)state.favForm=null;
+  if(state.favorites.length<before)setNotice("常訂刪除了。");
+  return state.favorites.length<before;
+}
+function orderFavorite(fav,when){
+  /* 抽到的常訂直接點餐：切真實平台 Uber Eats 推薦該店→好呀→最後確認訂單；休息/未查證/找不到明說 */
+  if(!fav)return null;
+  state.tab="home";setNotice("");
+  if(state.sessionState==="ORDERED"){
+    setNotice("訂單進行中，先等這單送達。","warn");render();return null;
+  }
+  if(state.mode!=="real")switchMode("real");
+  state.platform="ubereats";
+  var item=matchShopIn(fav.shop,REAL_CATALOG);
+  pushMsg("user","直接點餐，幫我挑一餐");
+  if(!item){
+    doRecommendSpecified({status:"notfound",name:fav.shop},emptyConstraints());
+    render();scrollChat();return "notfound";
+  }
+  var open=isOpen(item,when);
+  var resolved={status:open===true?"ok":open===false?"closed":"unverified",item:item};
+  doRecommendSpecified(resolved,emptyConstraints());
+  render();scrollChat();
+  return resolved.status;
+}
 function directOrder(drawnItem){
   state.tab="home";setNotice("");
   if(state.sessionState==="ORDERED"){
@@ -1493,15 +1575,35 @@ function alarmsHtml(){
       '<button type="button" class="switch" role="switch" aria-checked="'+a.enabled+'" aria-label="'+esc(a.label)+'鬧鐘開關" data-action="toggle-alarm" data-id="'+a.id+'"></button></li>';
   }).join("");
   h+="</ul>";
-  /* 訂餐幫手 */
-  h+='<div class="card" style="margin-top:1rem"><h3>訂餐幫手</h3><p class="small dim">想不到吃什麼？抽一家看看。</p>';
-  if(state.drawn){
-    h+='<p class="black" style="margin:.75rem 0 0">'+esc(state.drawn.shop)+" · "+esc(state.drawn.item)+'</p>'+
-       '<p class="meta-line">含外送 '+totalOf(state.drawn,1)+" 元 · 約 "+state.drawn.etaMinutes+" 分鐘 · "+((state.drawn.fee||0)===0?"免運費":"外送費 "+state.drawn.fee+" 元")+"</p>"+
-       '<div class="chips"><button type="button" class="btn-accent" data-action="draw-order">🍙 直接點餐</button>'+
-       '<button type="button" class="btn-soft" data-action="draw">再抽一次</button></div>';
+  /* 訂餐幫手＋常訂清單（照空間版：鬧鐘分頁常訂區） */
+  h+='<div class="card" style="margin-top:1rem">'+
+     '<div class="section-head" style="margin-bottom:.25rem"><h3>訂餐幫手</h3>'+
+     '<button type="button" class="btn-soft" data-action="fav-add">＋ 加常訂</button></div>'+
+     '<p class="small dim" style="margin:0">從你的常訂清單抽一家</p>';
+  var drawnFav=drawnFavorite();
+  if(drawnFav){
+    h+='<p class="black" style="margin:.75rem 0 0">'+esc(drawnFav.shop)+" · "+esc(drawnFav.item)+'</p>'+
+       '<div class="chips"><button type="button" class="btn-soft" data-action="draw-fav">再抽一次</button>'+
+       '<button type="button" class="btn-accent" data-action="fav-order">🍙 直接點餐</button></div>';
   }else{
-    h+='<div class="chips"><button type="button" class="btn-accent" data-action="draw">抽一家</button></div>';
+    h+='<p class="small dim" style="margin:.75rem 0 0">還沒有常訂，先加一家吧。</p>';
+  }
+  if(state.favForm){
+    h+='<div style="display:flex;flex-direction:column;gap:.5rem;margin-top:.75rem">'+
+       '<input type="text" id="fav-shop" class="text-input" placeholder="店名" value="'+esc(state.favForm.shop||"")+'" aria-label="常訂店名" />'+
+       '<input type="text" id="fav-item" class="text-input" placeholder="品項" value="'+esc(state.favForm.item||"")+'" aria-label="常訂品項" />'+
+       '<div class="chips" style="margin-top:0"><button type="button" class="btn-accent" data-action="fav-save">儲存</button>'+
+       '<button type="button" class="btn-soft" data-action="fav-cancel">取消</button></div></div>';
+  }
+  if(state.favorites.length){
+    h+='<ul class="plain" style="margin-top:1rem">'+state.favorites.map(function(f){
+      return'<li><p class="black" style="margin:0">'+esc(f.shop)+'</p>'+
+        '<p class="small dim" style="margin:.15rem 0 0">'+esc(f.item)+(f.count?" · Uber Eats 常訂 "+f.count+" 次":"")+'</p>'+
+        '<div class="chips" style="margin-top:.4rem">'+
+        '<button type="button" class="btn-soft" data-action="fav-copy" data-id="'+f.id+'">複製訊息</button>'+
+        '<button type="button" class="btn-soft" data-action="fav-edit" data-id="'+f.id+'">編輯</button>'+
+        '<button type="button" class="btn-soft" data-action="fav-delete" data-id="'+f.id+'">刪除</button></div></li>';
+    }).join("")+"</ul>";
   }
   h+="</div></section>";
   return h;
@@ -1815,6 +1917,50 @@ function runVerification(){
     &&budgetChips.indexOf("放寬預算")>=0&&budgetChips.indexOf("改自取")>=0
     &&SIM_CATALOG.length===15&&SIM_CATALOG[0].price===150&&DEMO[5][2][0][1].indexOf("150 元")>=0&&CHECKLIST.length===8,
     "預設模擬模式、通知聲預設開（互動後才解鎖、切換不響）；真實目錄常訂品項價格統一、只有 21Plus 蜂蜜綠茶與 SUKIYA 味噌湯附飲料/湯；全家營業時間未查證不推薦、指定明說；預算含外送費與低消、改自取免外送費與低消、放寬到 300 快捷在對話列；模擬 15 家、劉阿豪 150 元、驗證清單 8 項");
+  /* 訂餐幫手＋常訂清單（照空間版，鬧鐘分頁） */
+  var svFav={favorites:state.favorites,favSeq:state.favSeq,drawnFavId:state.drawnFavId,favForm:state.favForm,
+    mode:state.mode,platform:state.platform,pending:state.pending,accepted:state.orderAccepted,giveUp:state.offerGiveUp,
+    session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,tab:state.tab,msgLen:state.messages.length,
+    last:state.lastConstraints,notice:state.notice,noticeKind:state.noticeKind};
+  state.favorites=defaultFavorites();state.favSeq=7;state.drawnFavId=1;state.favForm=null;state.order=null;
+  var favHtml=alarmsHtml();
+  var favUiOk=favHtml.indexOf("訂餐幫手")>=0&&favHtml.indexOf("＋ 加常訂")>=0
+    &&favHtml.indexOf("從你的常訂清單抽一家")>=0
+    &&favHtml.indexOf("21Plus風味館烤雞炸雞專門店 · 手撕雞飯餐（椒麻）")>=0
+    &&favHtml.indexOf("再抽一次")>=0&&favHtml.indexOf("🍙 直接點餐")>=0
+    &&state.favorites.length===7&&state.favorites.map(function(f){return f.count;}).join(",")==="7,5,4,3,3,2,2"
+    &&favHtml.indexOf("Uber Eats 常訂 7 次")>=0&&favHtml.indexOf("肯德基KFC 中壢環中東二店")>=0
+    &&favHtml.split("複製訊息").length-1===7&&favHtml.split("編輯").length-1===7&&favHtml.split("刪除").length-1===7;
+  var drawOk=true,prevDrawn=state.drawnFavId;
+  for(var di=0;di<12;di++){var df=drawFavorite();if(!df||df.id===prevDrawn){drawOk=false;break;}prevDrawn=df.id;}
+  state.favForm={mode:"add",shop:"",item:""};
+  var addedFav=saveFavorite("測試常訂店","測試餐點");
+  var crudOk=!!addedFav&&state.favorites.length===8&&!state.favForm;
+  state.favForm={mode:"edit",id:addedFav.id,shop:addedFav.shop,item:addedFav.item};
+  var editedFav=saveFavorite("測試常訂店改","新品項");
+  crudOk=crudOk&&editedFav.shop==="測試常訂店改"&&editedFav.item==="新品項";
+  var copyText=copyFavorite(editedFav);
+  crudOk=crudOk&&copyText==="測試常訂店改 新品項"&&state.notice.indexOf("已複製")>=0&&state.noticeKind==="ok";
+  crudOk=crudOk&&deleteFavorite(addedFav.id)&&state.favorites.length===7;
+  /* 模擬模式點直接點餐：切真實平台 Uber Eats 推薦抽到的常訂店，好呀照常 */
+  state.mode="sim";state.platform="ubereats";state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";state.lastConstraints=null;
+  var sukiyaFav=state.favorites.filter(function(f){return f.shop.indexOf("SUKIYA")>=0;})[0];
+  var favOrderStatus=orderFavorite(sukiyaFav,new Date(2026,11,18,3,0));
+  var favOrderOk=favOrderStatus==="ok"&&state.mode==="real"&&state.platform==="ubereats"&&state.tab==="home"
+    &&!!state.pending&&state.pending.candidates.length<=3&&state.pending.candidates[0].shop.indexOf("SUKIYA")>=0
+    &&chipsForState().join(",")==="好呀,換一個";
+  handleUserText("好呀");
+  favOrderOk=favOrderOk&&state.orderAccepted&&lastMsg().indexOf("最後確認訂單")>=0;
+  var plusFav=state.favorites[0];
+  var favClosedStatus=orderFavorite(plusFav,new Date(2026,11,18,23,0));
+  favOrderOk=favOrderOk&&favClosedStatus==="closed"&&lastMsg().indexOf("現在休息")>=0
+    &&chipsForState().join(",")==="換一家,算了";
+  state.favorites=svFav.favorites;state.favSeq=svFav.favSeq;state.drawnFavId=svFav.drawnFavId;state.favForm=svFav.favForm;
+  state.mode=svFav.mode;state.platform=svFav.platform;state.pending=svFav.pending;state.orderAccepted=svFav.accepted;
+  state.offerGiveUp=svFav.giveUp;state.sessionState=svFav.session;state.quantity=svFav.qty;state.note=svFav.note;
+  state.order=svFav.order;state.tab=svFav.tab;state.lastConstraints=svFav.last;state.notice=svFav.notice;state.noticeKind=svFav.noticeKind;
+  state.messages.length=svFav.msgLen;clearTimeout(advanceTimer);
+  add("訂餐幫手：常訂清單",favUiOk&&drawOk&&crudOk&&favOrderOk,"鬧鐘分頁訂餐幫手＋加常訂、從常訂清單抽一家（再抽不重複上一家）、常訂 7 家次數與複製訊息/編輯/刪除；新增編輯刪除與複製綠字提示；模擬模式點直接點餐切真實平台 Uber Eats 推薦該店進好呀確認，休息明說給換一家/算了");
   state.verifyResults=results;
   return results;
 }
@@ -1947,14 +2093,24 @@ document.addEventListener("click",function(e){
     var a=state.alarms.filter(function(x){return x.id===Number(btn.getAttribute("data-id"));})[0];
     if(a){a.enabled=!a.enabled;render();}
   }
-  else if(action==="draw"){
-    if(state.mode==="real"&&state.platform==="foodpanda"){setNotice("Foodpanda 店家還沒查證，先改用 Uber Eats。","warn");render();return;}
-    var pool=catalog().filter(function(i){return isOpen(i)===true&&!isDrinkOnly(i);}); /* 抽餐不抽純飲料 */
-    state.drawn=pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
-    render();
+  else if(action==="draw-fav"){drawFavorite();render();}
+  else if(action==="fav-order"){orderFavorite(drawnFavorite());}
+  else if(action==="fav-add"){state.favForm={mode:"add",shop:"",item:""};render();
+    var fs=document.getElementById("fav-shop");if(fs)fs.focus();}
+  else if(action==="fav-edit"){
+    var ef=state.favorites.filter(function(x){return x.id===Number(btn.getAttribute("data-id"));})[0];
+    if(ef){state.favForm={mode:"edit",id:ef.id,shop:ef.shop,item:ef.item};render();
+      var es=document.getElementById("fav-shop");if(es)es.focus();}
   }
-  else if(action==="draw-order"){
-    if(state.drawn){var drawn=state.drawn;state.drawn=null;directOrder(drawn);}
+  else if(action==="fav-save"){
+    var shopInput=document.getElementById("fav-shop"),itemInput=document.getElementById("fav-item");
+    saveFavorite(shopInput?shopInput.value:"",itemInput?itemInput.value:"");render();
+  }
+  else if(action==="fav-cancel"){state.favForm=null;render();}
+  else if(action==="fav-delete"){deleteFavorite(Number(btn.getAttribute("data-id")));render();}
+  else if(action==="fav-copy"){
+    var cf=state.favorites.filter(function(x){return x.id===Number(btn.getAttribute("data-id"));})[0];
+    if(cf){copyFavorite(cf);render();}
   }
   else if(action==="panel"){
     var p=btn.getAttribute("data-panel");
