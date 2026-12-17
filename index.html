@@ -572,7 +572,7 @@ function freshState(keep){
     tab:prev?prev.tab:"home",openPanel:prev?prev.openPanel:null,notice:"",
     alarms:keep&&prev?prev.alarms:defaultAlarms(),
     logs:{},snoozedUntil:{},soundOn:prev?prev.soundOn:false,rungKey:"",ringingId:null,
-    messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
+    messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,offerGiveUp:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
     simTime:"now",simLoc:"dorm",simResult:"",
     platform:prev?prev.platform:"ubereats",
@@ -622,44 +622,50 @@ function recommendText(c){
 }
 function doRecommend(constraints,excludedIds,prefix){
   if(state.platform==="foodpanda"){
-    state.pending=null;state.orderAccepted=false;state.sessionState="IDLE";
+    state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
     pushMsg("assistant","Foodpanda 店家還沒查證，先改用 Uber Eats，我再幫你找。");
     return;
   }
   state.lastConstraints=constraints;
   var result=recommend(constraints,state.prefs,excludedIds||[]);
   if(result.allExcluded){
-    state.pending=null;
-    pushMsg("assistant","目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？忌口我不會放寬喔。");
+    state.pending=null;state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="IDLE";
+    pushMsg("assistant","目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？忌口我不會放寬喔。不要就回「算了」先不訂。");
     return;
   }
   if(result.askTemp){
     state.pending={candidates:[],relaxed:result.relaxed,constraints:constraints,excludedIds:excludedIds||[],askTemp:true};
-    state.orderAccepted=false;state.sessionState="WAITING_CONFIRM";
+    state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
     pushMsg("assistant","符合的店現在都休息，或沒有你要的冷熱。要不要換個冷熱，我再幫你找？");
     return;
   }
   if(!result.candidates.length){
     if(state.pending&&state.pending.candidates.length){
-      var kept=state.pending.candidates[0];state.orderAccepted=false;
-      pushMsg("assistant","現在沒有其他營業中的店可以換了，先保留剛剛的推薦："+kept.shop+"的"+kept.item+"。要這家回「好呀」，不要就晚點再來看看。");
+      var kept=state.pending.candidates[0];state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="WAITING_CONFIRM";
+      pushMsg("assistant","現在沒有其他營業中的店可以換了，先保留剛剛的推薦："+kept.shop+"的"+kept.item+"。要這家回「好呀」，不要回「算了」先不訂。");
     }else{
-      state.pending=null;state.orderAccepted=false;state.sessionState="IDLE";
-      pushMsg("assistant",result.allClosed?"現在沒有營業中的店，晚點再來看看。":"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？");
+      state.pending=null;state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="IDLE";
+      pushMsg("assistant",result.allClosed?"現在沒有營業中的店，晚點再來看看，或回「算了」先不訂。":"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？不要就回「算了」先不訂。");
     }
     return;
   }
   state.pending={candidates:result.candidates,relaxed:result.relaxed,constraints:constraints,excludedIds:excludedIds||[]};
-  state.quantity=1;state.note="";state.orderAccepted=false;state.sessionState="WAITING_CONFIRM";
+  state.quantity=1;state.note="";state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
   var head=prefix||"幫你找到幾個選擇，這幾間都符合你剛剛的需求。";
   if(result.closedCount)head+="現在休息的店我先避開了。";
   
   if(constraints.budget!=null&&constraints.budget<=100)head+="這個預算能選擇的餐點比較少，我幫你找幾個接近的選項。";
   pushMsg("assistant",head+recommendText(result.candidates[0]));
 }
+function giveUpRecommendation(){
+  /* 算了：只取消這次推薦/待確認，不動已下單訂單 */
+  state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;
+  state.quantity=1;state.note="";state.sessionState="IDLE";
+  pushMsg("assistant",pick(["好，那先不訂。想吃的時候再叫我，我再幫你挑。","好，先不訂了。肚子餓再跟我說。","沒問題，這次先算了。想吃再找我。"]));
+}
 function acceptRecommendation(){
   if(!state.pending||!state.pending.candidates.length||state.orderAccepted)return;
-  state.orderAccepted=true;
+  state.orderAccepted=true;state.offerGiveUp=false;
   var top=state.pending.candidates[0],total=totalOf(top,state.quantity);
   pushMsg("assistant","好，最後確認訂單："+top.shop+" "+top.item+" x"+state.quantity+"，"+accompanimentLabel(top)+"，總價 "+total+" 元"+(top.real?"（參考價，以平台為準）":"")+" "+
     "，約 "+top.etaMinutes+" 分鐘送達。按「確認訂單」才下單。");
@@ -677,7 +683,7 @@ function placeOrder(){
     status:"SUBMITTED",platform:state.platform,
     history:[{at:new Date(),label:"已送出"}],
     feedback:{done:false,drink:false,taste:false}};
-  state.pending=null;state.orderAccepted=false;state.sessionState="ORDERED";setNotice("");
+  state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="ORDERED";setNotice("");
   pushMsg("assistant","好，訂單內容整理好了："+platformLabel()+"｜"+
     top.shop+" "+top.item+" x"+state.quantity+"，總價約 "+state.order.price+" 元"+(top.real?"（以平台為準）":"")+"。接下來幫你追蹤進度。");
   scheduleAdvance();
@@ -704,7 +710,7 @@ function cancelOrder(){
     pushMsg("assistant","外送員已經取餐了，這時候不能取消喔。");return;
   }
   o.status="CANCELLED";o.history.push({at:new Date(),label:"已取消"});
-  state.sessionState="IDLE";clearTimeout(advanceTimer);setNotice("");
+  state.sessionState="IDLE";state.offerGiveUp=false;clearTimeout(advanceTimer);setNotice("");
   pushMsg("assistant","好的，訂單已取消。需要的話我可以再幫你找其他餐點。");
 }
 
@@ -800,8 +806,17 @@ function handleUserText(raw){
   var inMeal=state.sessionState==="EATING"||state.sessionState==="FEEDBACK";
   var feedbackLike=/吃完|吃飽|太甜|太淡|不夠甜|剛剛好|太冰|不夠冰|太辣|分量太少|份量太少|太貴|很好吃|好吃|普通|不好吃|難吃|不喜歡這間店/.test(text);
   if(inMeal&&feedbackLike&&!/想吃|推薦|再來一份|還想吃/.test(text)){handleFeedbackText(text);render();scrollChat();return;}
+  if(/^(算了|算了吧|算了啦|先算了|那算了|算了不要了|不要了算了|先不訂|先不訂了|不訂了)[。！!~～ ]*$/.test(text)){
+    if(state.sessionState==="ORDERED"&&state.order&&["SUBMITTED","ACCEPTED","PREPARING","READY","PICKED_UP"].indexOf(state.order.status)>=0){
+      pushMsg("assistant","這單已經送出了，先不取消喔。要取消的話，在外送員取餐前跟我說「取消訂單」。");
+    }else if(state.sessionState==="EATING"||state.sessionState==="FEEDBACK"){
+      pushMsg("assistant","好，先不問了。吃完想回饋再跟我說。");
+      state.sessionState="IDLE";state.offerGiveUp=false;
+    }else giveUpRecommendation();
+    render();scrollChat();return;
+  }
   if(/別煩我|不要吵|今天先不打擾|今天先不吃|今天不吃|先不點餐|不想點餐|不用了/.test(text)){
-    state.sessionState="IDLE";state.pending=null;
+    state.sessionState="IDLE";state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;
     pushMsg("assistant","好的，今天先不打擾你。有需要再找我。");render();scrollChat();return;
   }
   if(/稍後提醒|晚點再提醒|延後/.test(text)){pushMsg("assistant","好，那我晚點再提醒你。");render();scrollChat();return;}
@@ -935,7 +950,7 @@ function directOrder(drawnItem){
     pushMsg("user","直接點餐，幫我挑一餐");
     var c=scoreItem(drawnItem,state.prefs);
     state.pending={candidates:[c],relaxed:[],constraints:emptyConstraints(),excludedIds:[]};
-    state.quantity=1;state.note="";state.orderAccepted=false;state.sessionState="WAITING_CONFIRM";
+    state.quantity=1;state.note="";state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
     pushMsg("assistant","抽到這家，"+recommendText(c));
     render();scrollChat();return;
   }
@@ -1002,8 +1017,8 @@ function tabsHtml(){
 }
 function chipsForState(){
   if(state.sessionState==="WAITING_CONFIRM"){
-    if(state.pending&&state.pending.askTemp)return["想吃熱的","想吃冰的","換一個"];
-    if(!state.orderAccepted)return["好呀","換一個"];
+    if(state.pending&&state.pending.askTemp)return["想吃熱的","想吃冰的","換一個","算了"];
+    if(!state.orderAccepted)return state.offerGiveUp?["好呀","換一個","算了"]:["好呀","換一個"];
     return["確認訂單","換一個"];
   }
   if(state.sessionState==="ORDERED"){
@@ -1020,6 +1035,7 @@ function chipsForState(){
     if(state.order&&!state.order.noDrink&&!state.order.noSoup&&!state.order.drinkIsSoup&&state.order.drinkName&&!state.order.feedback.drink)c.push(state.order.drinkName+"太甜了");
     return c;
   }
+  if(state.offerGiveUp)return["算了"];
   return["想吃熱的，飯跟麵都可以","推薦"+mealNameByHour(new Date().getHours()),"150 元以內熱食"];
 }
 function candidateHtml(c,rank){
@@ -1274,6 +1290,12 @@ function runVerification(){
   add("對話：評分省略未查到",ratingText({rating:4.8,googleRating:null}).indexOf("未查到")<0&&ratingText({rating:null,googleRating:null})==="","評分未查到就省略");
   var cAcc=mergeConstraints(extractConstraints("想吃辣的，200元以內"),extractConstraints("不要飲料"));
   add("對話：條件累積",cAcc.spicy===true&&cAcc.budget===200&&cAcc.noDrink,"辣、預算、不要飲料不遺失");
+  var savedPending=state.pending,savedAccepted=state.orderAccepted,savedGiveUp=state.offerGiveUp,savedSession=state.sessionState,savedQty=state.quantity,savedNote=state.note,savedMsgLen=state.messages.length;
+  state.pending={candidates:[{id:"verify",shop:"測試店",item:"測試餐"}]};state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="WAITING_CONFIRM";
+  var giveUpChips=chipsForState();giveUpRecommendation();
+  var giveUpOk=giveUpChips.indexOf("算了")>=0&&giveUpChips.indexOf("好呀")>=0&&!state.pending&&!state.orderAccepted&&!state.offerGiveUp&&state.sessionState==="IDLE";
+  state.pending=savedPending;state.orderAccepted=savedAccepted;state.offerGiveUp=savedGiveUp;state.sessionState=savedSession;state.quantity=savedQty;state.note=savedNote;state.messages.length=savedMsgLen;
+  add("對話：沒有其他店可算了",giveUpOk,"換不到店時有「好呀／換一個／算了」，點算了清除推薦，之後好呀不確認舊推薦");
   add("餐別依時間",mealNameByHour(7)==="早餐"&&mealNameByHour(10)==="早午餐"&&mealNameByHour(12)==="午餐"&&mealNameByHour(15)==="點心"&&mealNameByHour(18)==="晚餐"&&mealNameByHour(23)==="宵夜","早餐／早午餐／午餐／點心／晚餐／宵夜");
   state.verifyResults=results;
   return results;
@@ -1316,7 +1338,7 @@ function render(){
   });
   var platformSel=document.getElementById("platform-select");
   if(platformSel)platformSel.addEventListener("change",function(){
-    state.platform=platformSel.value;state.pending=null;state.orderAccepted=false;state.drawn=null;
+    state.platform=platformSel.value;state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.drawn=null;
     if(state.sessionState==="WAITING_CONFIRM")state.sessionState="IDLE";
     setNotice("已切換到 "+platformLabel()+"。");render();
   });
@@ -1355,7 +1377,7 @@ document.addEventListener("click",function(e){
       if(idx>0){
         var chosen=state.pending.candidates.splice(idx,1)[0];
         state.pending.candidates.unshift(chosen);
-        state.orderAccepted=false;state.quantity=1;
+        state.orderAccepted=false;state.offerGiveUp=false;state.quantity=1;
         pushMsg("user","選這家："+chosen.shop+" "+chosen.item);
         pushMsg("assistant","好，換成這家。"+recommendText(chosen));
       }
