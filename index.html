@@ -1017,7 +1017,7 @@ function tabsHtml(){
 }
 function chipsForState(){
   if(state.sessionState==="WAITING_CONFIRM"){
-    if(state.pending&&state.pending.askTemp)return["想吃熱的","想吃冰的","換一個","算了"];
+    if(state.pending&&state.pending.askTemp)return["算了"];
     if(!state.orderAccepted)return state.offerGiveUp?["好呀","換一個","算了"]:["好呀","換一個"];
     return["確認訂單","換一個"];
   }
