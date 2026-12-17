@@ -364,13 +364,15 @@ var REAL_CATALOG=[
  real("料多多鹹水雞","鹹水雞",150,4.9,15,"cold","other","綠茶"),
  real("全家便利商店 中壢弘志店_015509","飯糰套餐",75,4.9,10,"room","rice","綠茶"),
  real("21Plus風味館烤雞炸雞專門店","手撕雞飯餐（椒麻）",320,null,25,"hot","rice","蜂蜜綠茶"),
- real("咖丼咖丼 中原總店","日式牛肉咖哩飯",220,null,25,"hot","rice","紅茶鮮奶茶",true),
+ real("咖丼咖丼 中原總店","日式牛肉咖哩飯",220,4.8,25,"hot","rice","紅茶鮮奶茶",true),
  real("すき家 SUKIYA 中壢中原店","牛丼超大碗",180,null,20,"hot","rice","味噌湯"),
- real("超二代飯糰","超大飯糰",90,null,15,"room","rice","紅茶"),
- real("中原夜市 MRK第一鹽酥雞","無骨鹹酥雞",130,null,25,"hot","other","綠茶"),
- real("有料食堂 中原旗艦店","麻辣鴨血豆腐",180,null,25,"hot","other","紅茶厚鮮奶",true),
+ real("超二代飯糰","超大飯糰",90,4.8,15,"room","rice","紅茶"),
+ real("中原夜市 MRK第一鹽酥雞","無骨鹹酥雞",130,4.6,25,"hot","other","綠茶"),
+ real("有料食堂 中原旗艦店","麻辣鴨血豆腐",180,4.7,25,"hot","other","紅茶厚鮮奶",true),
  real("肯德基KFC 中壢環中東二店","咔啦雞腿堡套餐",190,null,20,"hot","other","汽水")
 ];
+var GOOGLE_RATINGS={"猛甲生魚片 中壢店": 4.9, "不早脆皮雞排中壢龍崗店": 4.5, "嘉義順 蚵仔煎 中壢中央西店": 3.9, "中原夜市 酉客棧": 4.7, "微笑幫清粥小菜": 4.0, "哈牛堡牛排館": 3.9, "餃餃好喫 深夜食堂": 4.5, "陳記鹹酥雞-中園總店": 4.4, "阿秋鹹粥 中原店": 4.0, "全家便利商店 中壢弘志店_015509": 2.0, "21Plus風味館烤雞炸雞專門店": 3.4, "すき家 SUKIYA 中壢中原店": 3.7, "超二代飯糰": 3.6, "中原夜市 MRK第一鹽酥雞": 3.9, "肯德基KFC 中壢環中東二店": 3.5};
+REAL_CATALOG.forEach(function(c){if(GOOGLE_RATINGS[c.shop]!=null)c.googleRating=GOOGLE_RATINGS[c.shop];});
 var SWEETNESS_ORDER=["no_sugar","light","half","less","normal"];
 var SWEETNESS_LABEL={no_sugar:"無糖",light:"微糖",half:"半糖",less:"少糖",normal:"全糖"};
 function shiftSweetness(level,delta){var i=SWEETNESS_ORDER.indexOf(level);return SWEETNESS_ORDER[Math.min(4,Math.max(0,i+delta))];}
