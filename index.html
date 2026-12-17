@@ -1574,11 +1574,10 @@ function alarmsHtml(){
       '<input type="time" value="'+a.time+'" data-alarm-time="'+a.id+'" aria-label="'+esc(a.label)+'時間" />'+
       '<button type="button" class="switch" role="switch" aria-checked="'+a.enabled+'" aria-label="'+esc(a.label)+'鬧鐘開關" data-action="toggle-alarm" data-id="'+a.id+'"></button></li>';
   }).join("");
-  h+="</ul>";
-  /* 訂餐幫手＋常訂清單（照空間版：鬧鐘分頁常訂區） */
-  h+='<div class="card" style="margin-top:1rem">'+
-     '<div class="section-head" style="margin-bottom:.25rem"><h3>訂餐幫手</h3>'+
-     '<button type="button" class="btn-soft" data-action="fav-add">＋ 加常訂</button></div>'+
+  h+="</ul></section>";
+  /* 訂餐幫手（獨立區塊，鬧鐘分頁下方） */
+  h+='<section class="block" aria-label="訂餐幫手"><div class="card">'+
+     '<div class="section-head" style="margin-bottom:.25rem"><h3>訂餐幫手</h3></div>'+
      '<p class="small dim" style="margin:0">從你的常訂清單抽一家</p>';
   var drawnFav=drawnFavorite();
   if(drawnFav){
@@ -1588,6 +1587,11 @@ function alarmsHtml(){
   }else{
     h+='<p class="small dim" style="margin:.75rem 0 0">還沒有常訂，先加一家吧。</p>';
   }
+  h+="</div></section>";
+  /* 常訂清單（獨立區塊，與訂餐幫手分開） */
+  h+='<section class="block" aria-label="常訂清單"><div class="card">'+
+     '<div class="section-head" style="margin-bottom:.25rem"><h3>常訂清單</h3>'+
+     '<button type="button" class="btn-soft" data-action="fav-add">＋ 加常訂</button></div>';
   if(state.favForm){
     h+='<div style="display:flex;flex-direction:column;gap:.5rem;margin-top:.75rem">'+
        '<input type="text" id="fav-shop" class="text-input" placeholder="店名" value="'+esc(state.favForm.shop||"")+'" aria-label="常訂店名" />'+
@@ -1596,7 +1600,7 @@ function alarmsHtml(){
        '<button type="button" class="btn-soft" data-action="fav-cancel">取消</button></div></div>';
   }
   if(state.favorites.length){
-    h+='<ul class="plain" style="margin-top:1rem">'+state.favorites.map(function(f){
+    h+='<ul class="plain" style="margin-top:.75rem">'+state.favorites.map(function(f){
       return'<li><p class="black" style="margin:0">'+esc(f.shop)+'</p>'+
         '<p class="small dim" style="margin:.15rem 0 0">'+esc(f.item)+(f.count?" · Uber Eats 常訂 "+f.count+" 次":"")+'</p>'+
         '<div class="chips" style="margin-top:.4rem">'+
@@ -1604,6 +1608,8 @@ function alarmsHtml(){
         '<button type="button" class="btn-soft" data-action="fav-edit" data-id="'+f.id+'">編輯</button>'+
         '<button type="button" class="btn-soft" data-action="fav-delete" data-id="'+f.id+'">刪除</button></div></li>';
     }).join("")+"</ul>";
+  }else if(!state.favForm){
+    h+='<p class="small dim" style="margin:.75rem 0 0">還沒有常訂，點「＋ 加常訂」加一家。</p>';
   }
   h+="</div></section>";
   return h;
@@ -1925,6 +1931,9 @@ function runVerification(){
   state.favorites=defaultFavorites();state.favSeq=7;state.drawnFavId=1;state.favForm=null;state.order=null;
   var favHtml=alarmsHtml();
   var favUiOk=favHtml.indexOf("訂餐幫手")>=0&&favHtml.indexOf("＋ 加常訂")>=0
+    &&favHtml.indexOf('aria-label="訂餐幫手"')>=0&&favHtml.indexOf('aria-label="常訂清單"')>favHtml.indexOf('aria-label="訂餐幫手"')
+    &&favHtml.indexOf("</div></section>",favHtml.indexOf('aria-label="訂餐幫手"'))<favHtml.indexOf('aria-label="常訂清單"')
+    &&favHtml.indexOf("<h3>常訂清單</h3>")<favHtml.indexOf("＋ 加常訂")
     &&favHtml.indexOf("從你的常訂清單抽一家")>=0
     &&favHtml.indexOf("21Plus風味館烤雞炸雞專門店 · 手撕雞飯餐（椒麻）")>=0
     &&favHtml.indexOf("再抽一次")>=0&&favHtml.indexOf("🍙 直接點餐")>=0
@@ -1960,7 +1969,7 @@ function runVerification(){
   state.offerGiveUp=svFav.giveUp;state.sessionState=svFav.session;state.quantity=svFav.qty;state.note=svFav.note;
   state.order=svFav.order;state.tab=svFav.tab;state.lastConstraints=svFav.last;state.notice=svFav.notice;state.noticeKind=svFav.noticeKind;
   state.messages.length=svFav.msgLen;clearTimeout(advanceTimer);
-  add("訂餐幫手：常訂清單",favUiOk&&drawOk&&crudOk&&favOrderOk,"鬧鐘分頁訂餐幫手＋加常訂、從常訂清單抽一家（再抽不重複上一家）、常訂 7 家次數與複製訊息/編輯/刪除；新增編輯刪除與複製綠字提示；模擬模式點直接點餐切真實平台 Uber Eats 推薦該店進好呀確認，休息明說給換一家/算了");
+  add("訂餐幫手：常訂清單",favUiOk&&drawOk&&crudOk&&favOrderOk,"鬧鐘分頁下方訂餐幫手與常訂清單為兩個獨立區塊（各自標題、明顯間隔，＋加常訂在常訂清單標題旁）；從常訂清單抽一家（再抽不重複上一家）、常訂 7 家次數與複製訊息/編輯/刪除；新增編輯刪除與複製綠字提示；模擬模式點直接點餐切真實平台 Uber Eats 推薦該店進好呀確認，休息明說給換一家/算了");
   state.verifyResults=results;
   return results;
 }
