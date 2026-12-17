@@ -40,7 +40,9 @@
           --nori: #0e1713;
           --sakura: #e58aa5;
           --matcha: #95c47f;
+          --danger: #ff8a80;
         }
+        .notice { color: #95c47f; }
       }
       * { box-sizing: border-box; }
       body {
@@ -74,7 +76,8 @@
       .hero h1.big { font-size: 1.875rem; font-weight: 900; color: var(--text); }
       .countdown { font-size: 2.25rem; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 0; line-height: 1.2; }
       .hero .sub { font-size: .875rem; color: var(--dim); margin: .25rem 0 0; }
-      .notice { margin-top: .75rem; background: var(--matcha); color: #fff; font-size: .875rem; font-weight: 700; padding: .375rem 1rem; border-radius: 999px; }
+      .notice { margin: .75rem 0 0; background: none; color: #4c8a3f; font-size: .875rem; font-weight: 700; padding: 0; border-radius: 0; }
+      .notice.warn { color: var(--danger); }
       .direct-btn {
         margin-top: 1.25rem; width: 100%; max-width: 24rem;
         background: var(--accent); color: var(--on-accent);
@@ -642,7 +645,7 @@ var state=null,noticeTimer=null,advanceTimer=null,audioCtx=null;
 function freshState(keep){
   var prev=state;
   return{
-    tab:prev?prev.tab:"home",openPanel:prev?prev.openPanel:null,notice:"",
+    tab:prev?prev.tab:"home",openPanel:prev?prev.openPanel:null,notice:"",noticeKind:"ok",
     alarms:keep&&prev?prev.alarms:defaultAlarms(),
     logs:{},snoozedUntil:{},soundOn:prev?prev.soundOn:false,rungKey:"",ringingId:null,
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,offerGiveUp:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
@@ -654,8 +657,9 @@ function freshState(keep){
   };
 }
 state=freshState(false);
-function setNotice(s){
+function setNotice(s,kind){
   state.notice=s||"";
+  state.noticeKind=kind==="warn"?"warn":"ok";
   if(noticeTimer)clearTimeout(noticeTimer);
   if(s)noticeTimer=setTimeout(function(){state.notice="";render();},3500);
 }
@@ -1229,7 +1233,7 @@ function simulateReminder(simTime,simLoc){
 function directOrder(drawnItem){
   state.tab="home";setNotice("");
   if(state.sessionState==="ORDERED"){
-    setNotice("訂單進行中，先等這單送達。");render();return;
+    setNotice("訂單進行中，先等這單送達。","warn");render();return;
   }
   if(drawnItem){
     pushMsg("user","直接點餐，幫我挑一餐");
@@ -1248,7 +1252,7 @@ function startOrderEntry(nextMode){
   /* 怎麼訂餐入口：試試點餐走模擬模式，直接點餐走真實平台（Uber Eats），都回首頁開始點餐 */
   state.tab="home";
   if(state.sessionState==="ORDERED"){
-    setNotice("訂單進行中，先等這單送達。");render();return;
+    setNotice("訂單進行中，先等這單送達。","warn");render();return;
   }
   switchMode(nextMode);
   if(nextMode==="real")state.platform="ubereats";
@@ -1278,7 +1282,7 @@ function soundHtml(){
      '<button type="button" class="btn-soft" data-action="test-sound">試聽</button></div></div>';
 }
 function noticeHtml(){
-  return state.notice?'<p class="notice pop-in" role="status">'+esc(state.notice)+"</p>":"";
+  return state.notice?'<p class="notice'+(state.noticeKind==="warn"?" warn":"")+' pop-in" role="status">'+esc(state.notice)+"</p>":"";
 }
 function heroHtml(){
   var now=new Date(),next=nextAlarm();
@@ -1744,17 +1748,19 @@ function runVerification(){
   state.mode=sv3.mode;state.platform=sv3.platform;state.pending=sv3.pending;state.orderAccepted=sv3.accepted;state.offerGiveUp=sv3.giveUp;state.sessionState=sv3.session;state.quantity=sv3.qty;state.note=sv3.note;state.order=sv3.order;state.tab=sv3.tab;state.lastConstraints=sv3.last;state.messages.length=sv3.msgLen;clearTimeout(advanceTimer);
   add("對話：指定店家",specOkResolve&&specOkResolve.status==="ok"&&specAlias&&specAlias.item.shop.indexOf("MRK")>=0&&specKfc&&specKfc.item.shop.indexOf("KFC")>=0&&specFlowOk&&specClosedOk&&specNotFoundOk&&specSimOk,"打店名/簡稱（すき家、MRK、肯德基）直接推薦該店、顯示三家就好，不要湯/好呀照常；休息明說營業時間給換一家/算了；找不到明說不亂推；模擬店也能指定");
   add("對話捲動不跳回上面",planBottom.follow&&!planUp.follow&&planUp.top===100&&planNone.follow,"狀態更新 render 後：靠近底部跟隨最新訊息捲到底，往上看舊訊息保留原位置，不重置到最上面");
-  var svNotice={tab:state.tab,notice:state.notice,soundOn:state.soundOn};
-  state.tab="alarms";state.soundOn=false;state.notice="先開啟通知聲，再試聽。";
+  var svNotice={tab:state.tab,notice:state.notice,noticeKind:state.noticeKind,soundOn:state.soundOn};
+  state.tab="alarms";state.soundOn=false;state.notice="先開啟通知聲，再試聽。";state.noticeKind="warn";
   var alarmNoticeHtml=alarmsHtml(),alarmHeroHtml=heroHtml();
   var soundNoticeOk=alarmNoticeHtml.split("先開啟通知聲，再試聽。").length-1===1
     &&alarmHeroHtml.indexOf("先開啟通知聲，再試聽。")<0
     &&alarmNoticeHtml.indexOf("先開啟通知聲，再試聽。")>alarmNoticeHtml.indexOf('data-action="test-sound"')
+    &&alarmNoticeHtml.indexOf('class="notice warn pop-in"')>=0
     &&!state.soundOn;
-  state.notice="訊息通知聲關了。";
-  soundNoticeOk=soundNoticeOk&&alarmsHtml().indexOf("訊息通知聲關了。")>=0&&heroHtml().indexOf("訊息通知聲關了。")<0;
-  state.tab=svNotice.tab;state.notice=svNotice.notice;state.soundOn=svNotice.soundOn;
-  add("鬧鐘：通知聲試聽提示",soundNoticeOk,"通知聲關閉時在鬧鐘分頁點試聽，提示「先開啟通知聲，再試聽。」顯示在通知聲膠囊下方且只出現一次，不直接打開；開關切換提示也能在鬧鐘分頁看到");
+  state.notice="訊息通知聲關了。";state.noticeKind="ok";
+  var okNoticeHtml=alarmsHtml();
+  soundNoticeOk=soundNoticeOk&&okNoticeHtml.indexOf("訊息通知聲關了。")>=0&&okNoticeHtml.indexOf('class="notice pop-in"')>=0&&okNoticeHtml.indexOf("notice warn")<0&&heroHtml().indexOf("訊息通知聲關了。")<0;
+  state.tab=svNotice.tab;state.notice=svNotice.notice;state.noticeKind=svNotice.noticeKind;state.soundOn=svNotice.soundOn;
+  add("鬧鐘：通知聲試聽提示",soundNoticeOk,"通知聲關閉時在鬧鐘分頁點試聽，提示「先開啟通知聲，再試聽。」紅色字體、無橢圓框，顯示在通知聲膠囊下方且只出現一次，不直接打開；一般提示綠色字體、無橢圓框");
   state.verifyResults=results;
   return results;
 }
@@ -1825,7 +1831,7 @@ document.addEventListener("click",function(e){
     render();if(state.soundOn)playNoticeSound();
   }
   else if(action==="test-sound"){
-    if(!state.soundOn){setNotice("先開啟通知聲，再試聽。");render();}
+    if(!state.soundOn){setNotice("先開啟通知聲，再試聽。","warn");render();}
     else{playNoticeSound();setNotice("這是訊息通知聲。");render();}
   }
   else if(action==="direct-order")directOrder();
@@ -1886,7 +1892,7 @@ document.addEventListener("click",function(e){
     if(a){a.enabled=!a.enabled;render();}
   }
   else if(action==="draw"){
-    if(state.mode==="real"&&state.platform==="foodpanda"){setNotice("Foodpanda 店家還沒查證，先改用 Uber Eats。");render();return;}
+    if(state.mode==="real"&&state.platform==="foodpanda"){setNotice("Foodpanda 店家還沒查證，先改用 Uber Eats。","warn");render();return;}
     var pool=catalog().filter(function(i){return isOpen(i)===true&&!isDrinkOnly(i);}); /* 抽餐不抽純飲料 */
     state.drawn=pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
     render();
