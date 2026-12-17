@@ -554,7 +554,6 @@ function doRecommend(constraints,excludedIds,prefix){
   var head=prefix||"幫你找到幾個選擇，這幾間都符合你剛剛的需求。";
   if(result.closedCount)head+="現在休息的店我先避開了。";
   if(result.allClosed)head="現在附近的店都休息了，我先推最早開門的，"+nextOpenLabel(result.candidates[0])+"。";
-  if(result.relaxed.length)head+="我先放寬了"+result.relaxed.join("、")+"，這樣比較有選擇。";
   if(constraints.budget!=null&&constraints.budget<=100)head+="這個預算能選擇的餐點比較少，我幫你找幾個接近的選項。";
   pushMsg("assistant",head+recommendText(result.candidates[0]));
 }
