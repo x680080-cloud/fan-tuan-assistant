@@ -403,9 +403,34 @@ var SWEETNESS_ORDER=["no_sugar","light","half","less","normal"];
 var SWEETNESS_LABEL={no_sugar:"無糖",light:"微糖",half:"半糖",less:"少糖",normal:"全糖"};
 function shiftSweetness(level,delta){var i=SWEETNESS_ORDER.indexOf(level);return SWEETNESS_ORDER[Math.min(4,Math.max(0,i+delta))];}
 function totalOf(item,qty){return Math.max(0,item.price*(qty||1)-((item.promoOff||0)*(qty||1))+(item.fee||0));}
+/* 附飲料/湯的價值：目錄有 drinkPrice 就用它，沒有就依品名用預設；不要飲料/不要湯時扣掉，變便宜 */
+function drinkValueOf(item){
+  if(!item||!item.drinkName||item.drinkOnly)return 0;
+  if(typeof item.drinkPrice==="number"&&item.drinkPrice>0)return item.drinkPrice;
+  var name=item.drinkName;
+  if(/珍珠奶茶|珍奶|波霸/.test(name))return 65;
+  if(/鮮奶|奶茶/.test(name))return 60;
+  if(/蜂蜜/.test(name))return 45;
+  if(/汽水|可樂|雪碧/.test(name))return 35;
+  if(/湯/.test(name))return 30;
+  if(/綠茶|紅茶|冬瓜茶|四季春|烏龍|青茶|麥茶/.test(name))return 30;
+  return item.drinkHasTopping?55:30;
+}
+function accompanimentDiscount(item,opts){
+  if(!item||!opts||item.drinkOnly||!item.drinkName)return 0;
+  var remove=(opts.noDrink&&!isSoupName(item.drinkName))||(opts.noSoup&&isSoupName(item.drinkName))||(opts.noDrink&&isSoupName(item.drinkName));
+  if(!remove)return 0;
+  /* 扣完單份價格不低於 30 元，避免扣到不合理 */
+  return Math.max(0,Math.min(drinkValueOf(item),item.price-30));
+}
+function effectiveTotal(item,opts,qty){
+  var price=item.price-accompanimentDiscount(item,opts);
+  return Math.max(0,price*(qty||1)-((item.promoOff||0)*(qty||1))+(item.fee||0));
+}
 function clamp01(v){return Math.min(1,Math.max(0,v));}
-function scoreItem(item,prefs){
-  var total=totalOf(item,1);
+function scoreItem(item,prefs,opts){
+  var discount=accompanimentDiscount(item,opts);
+  var total=effectiveTotal(item,opts,1);
   var priceScore=clamp01(1-(total-60)/260)*35;
   var ratingScore=item.rating?clamp01((item.rating-3)/2)*25:12.5;
   var distScore=item.distanceM?clamp01(1-item.distanceM/3000)*25:15;
@@ -421,22 +446,26 @@ function scoreItem(item,prefs){
   if(item.temp==="hot")reasons.push("熱食");
   if(!reasons.length)reasons.push("價格合理，評價也不錯");
   var c=Object.assign({},item);
+  c.originalPrice=item.price;c.drinkDiscount=discount;c.price=item.price-discount;c.originalDrinkName=item.drinkName;
+  if(opts&&opts.noDrink&&discount>=0&&item.drinkName){c.noDrink=true;}
+  if(opts&&opts.noSoup&&isSoupName(item.drinkName)){c.noSoup=true;}
   c.total=total;c.score=score;c.sweetnessLabel=isSoupName(item.drinkName)?"":SWEETNESS_LABEL[sweetness];c.reasons=reasons;
   c.breakdown={price:Math.round(priceScore*10)/10,rating:Math.round(ratingScore*10)/10,distance:Math.round(distScore*10)/10,promo:Math.round(promoScore*10)/10,penalty:penalty};
   return c;
 }
 function isSoupName(name){return !!name&&/湯/.test(name);}
 function accompanimentLabel(c){
-  if(c.noSoup)return "不附湯";
-  if(c.noDrink||!c.drinkName)return "不附飲料";
+  var off=c.drinkDiscount?"（已扣 "+c.drinkDiscount+" 元）":"";
+  if(c.noSoup)return "不附湯"+off;
+  if(c.noDrink||!c.drinkName)return (isSoupName(c.originalDrinkName)?"不附湯":"不附飲料")+off;
   if(isSoupName(c.drinkName))return "附"+c.drinkName;
   return "附"+c.drinkName+"（"+c.sweetnessLabel+"）";
 }
 var DRINK_ONLY_ITEMS=["珍珠奶茶","椰果紅茶","布丁奶茶","仙草奶茶","冬瓜茶","古早味紅茶","茉香綠茶","四季春烏龍","紅茶","綠茶","奶茶","手搖飲"];
 function isDrinkOnly(item){return !!item.drinkOnly||DRINK_ONLY_ITEMS.indexOf(item.item)>=0;}
-function emptyConstraints(){return{budget:null,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false,spicy:null,light:false,big:false,small:false,sort:null,sweetness:null,ice:null,clearBudget:false,clearTemp:false,clearSpicy:false,noDrink:false,noSoup:false,wantSoup:false};}
+function emptyConstraints(){return{budget:null,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false,addDrink:false,spicy:null,light:false,big:false,small:false,sort:null,sweetness:null,ice:null,clearBudget:false,clearTemp:false,clearSpicy:false,noDrink:false,noSoup:false,wantSoup:false};}
 function passesHard(item,c){
-  if(c.budget!=null&&totalOf(item,1)>c.budget)return false;
+  if(c.budget!=null&&effectiveTotal(item,c,1)>c.budget)return false;
   var hay=item.shop+item.item+item.drinkName;
   if(c.excludeKeywords.some(function(kw){return kw&&hay.indexOf(kw)>=0;}))return false;
   if(c.maxMinutes!=null&&item.etaMinutes>c.maxMinutes)return false;
@@ -476,7 +505,7 @@ function recommend(constraints,prefs,excludeIds,when,catalogOverride){
   var askTemp=matched.length===0&&applied.temp!=null;
   if(!matched.length&&!allExcluded&&!askTemp)matched=usable;
   var candidates=matched.map(function(i){
-      var c=scoreItem(i,prefs),hay=c.shop+c.item;
+      var c=scoreItem(i,prefs,applied),hay=c.shop+c.item;
       if(applied.spicy===true&&/辣|椒麻|麻辣/.test(hay)){c.score+=18;c.reasons.unshift("有辣味");}
       if(applied.light&&/清粥|健康|沙拉|鹹水雞|粥|水餃/.test(hay)){c.score+=14;c.reasons.unshift("比較清淡");}
       if(applied.light&&/鹹酥|雞排|碳烤|臭臭鍋|牛排|鴨頭/.test(hay))c.score-=16;
@@ -521,7 +550,8 @@ function extractConstraints(text){
   for(var i=0;i<KEYWORDS.length;i++)if(text.indexOf(KEYWORDS[i])>=0){c.keyword=KEYWORDS[i];break;}
   if(/不要湯(?!麵)|不加湯|不用湯|不要附湯|湯不用|不附湯|不要味噌湯|味噌湯不要/.test(text)){c.noSoup=true;}
   else if(/加湯|要湯|附湯|來碗湯/.test(text)){c.wantSoup=true;}
-  if(/不要飲料|不加飲料|不用飲料|不要附飲料|飲料不用|不要喝的|不附飲料/.test(text)){c.noDrink=true;c.wantDrink=false;c.keyword=null;}
+  if(/加飲料|加回飲料|飲料加回來|還是要飲料|要附飲料|附飲料|要飲料/.test(text)&&!/不要飲料|不加飲料/.test(text)){c.addDrink=true;c.noDrink=false;c.wantDrink=false;}
+  else if(/不要飲料|不加飲料|不用飲料|不要附飲料|飲料不用|不要喝的|不附飲料/.test(text)){c.noDrink=true;c.wantDrink=false;c.keyword=null;}
   else if(/想喝|喝珍|來一杯|珍珠奶茶|珍奶|手搖|奶茶|茶飲|想喝飲料|喝飲料|來杯/.test(text)&&!/太甜|太淡|不夠甜/.test(text)){
     c.wantDrink=true;
     if(/珍奶|珍珠奶茶/.test(text))c.keyword="珍珠奶茶";
@@ -564,14 +594,15 @@ function mergeConstraints(base,add){
   if(add.clearSpicy){c.spicy=null;c.excludeKeywords=(c.excludeKeywords||[]).filter(function(x){return["辣","椒麻","麻辣"].indexOf(x)<0;});}
   if(add.noSoup)c.noSoup=true;
   if(add.wantSoup)c.noSoup=false;
-  if(add.noDrink){c.noDrink=true;c.wantDrink=false;}
-  if(add.wantDrink){c.wantDrink=true;c.noDrink=false;}
+  if(add.noDrink){c.noDrink=true;c.wantDrink=false;c.addDrink=false;}
+  if(add.addDrink){c.addDrink=true;c.noDrink=false;c.wantDrink=false;}
+  if(add.wantDrink){c.wantDrink=true;c.noDrink=false;c.addDrink=false;}
   else if(add.type||(add.keyword&&["珍珠奶茶","冬瓜茶"].indexOf(add.keyword)<0))c.wantDrink=false;
   c.excludeKeywords=(c.excludeKeywords||[]).concat(add.excludeKeywords||[])
     .filter(function(v,i,a){return a.indexOf(v)===i;});
   return c;
 }
-function hasAnyCond(c){return c.budget!=null||c.maxMinutes!=null||c.temp||c.type||c.keyword||c.wantDrink||c.excludeKeywords.length||c.spicy!=null||c.noDrink||c.noSoup||c.wantSoup||c.light||c.big||c.small||c.sort||c.sweetness||c.ice||c.clearBudget||c.clearTemp||c.clearSpicy;}
+function hasAnyCond(c){return c.budget!=null||c.maxMinutes!=null||c.temp||c.type||c.keyword||c.wantDrink||c.addDrink||c.excludeKeywords.length||c.spicy!=null||c.noDrink||c.noSoup||c.wantSoup||c.light||c.big||c.small||c.sort||c.sweetness||c.ice||c.clearBudget||c.clearTemp||c.clearSpicy;}
 var replySeq=0;
 function pick(arr){replySeq+=1;return arr[(replySeq-1)%arr.length];}
 /* ---------- 狀態 ---------- */
@@ -705,7 +736,7 @@ function placeOrder(){
   var isReal=state.mode==="real";
   state.orderSeq+=1;
   state.order={id:state.orderSeq,shop:top.shop,item:top.item,itemId:top.id,quantity:state.quantity,
-    price:totalOf(top,state.quantity),drinkName:top.drinkName,noDrink:!!top.noDrink,noSoup:!!top.noSoup,drinkIsSoup:isSoupName(top.drinkName),drinkHasTopping:top.drinkHasTopping,
+    price:totalOf(top,state.quantity),drinkName:top.drinkName,originalDrinkName:top.originalDrinkName||top.drinkName,drinkDiscount:top.drinkDiscount||0,noDrink:!!top.noDrink,noSoup:!!top.noSoup,drinkIsSoup:isSoupName(top.originalDrinkName||top.drinkName),drinkHasTopping:top.drinkHasTopping,
     sweetnessLabel:top.sweetnessLabel,etaMinutes:top.etaMinutes,note:state.note.trim(),
     status:"SUBMITTED",platform:isReal?state.platform:"sim",platformLabel:isReal?platformLabel():"模擬模式",mode:state.mode,
     history:[{at:new Date(),label:"已送出"}],
@@ -841,6 +872,23 @@ function handleFeedbackText(text){
   state.sessionState=o.feedback.done?"FEEDBACK":"EATING";
   pushMsg("assistant",parts.join("")||"收到，我記下來了。");
 }
+function applyAccompanimentChange(merged,prefix){
+  /* 只改附飲料/湯：保留同一家與其他選擇順序，價格依新狀態重算，不重複扣、不換店 */
+  var source=catalog();
+  var updated=state.pending.candidates.map(function(c){
+    var item=source.filter(function(i){return i.id===c.id;})[0];
+    if(!item)return c;
+    var nc=scoreItem(item,state.prefs,merged);
+    if(merged.noDrink){nc.noDrink=true;nc.drinkName="";nc.sweetnessLabel="不附飲料";}
+    else if(merged.noSoup&&isSoupName(nc.drinkName)){nc.noSoup=true;nc.drinkName="";nc.sweetnessLabel="不附湯";}
+    return nc;
+  });
+  state.pending.candidates=updated;
+  state.pending.constraints=merged;
+  state.lastConstraints=merged;
+  state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
+  pushMsg("assistant",(prefix||"")+recommendText(updated[0]));
+}
 function handleUserText(raw){
   var text=String(raw||"").trim();
   if(!text){pushMsg("assistant","想不到要吃什麼也沒關係，我可以幫你推薦。");render();return;}
@@ -961,8 +1009,9 @@ function handleUserText(raw){
     else if(add.wantDrink)prefix="好，幫你找飲料。";
     else if(add.temp==="cold")prefix="收到，這次幫你找一些冰涼的餐點。";
     else if(add.budget!=null)prefix="好的，我會幫你控制在 "+add.budget+" 元以內（含外送費）。";
-    else if(add.noSoup)prefix="好，不附湯。";
-    else if(add.noDrink)prefix="好，不附飲料。";
+    else if(add.noSoup)prefix="好，不附湯，價格扣掉湯的錢。";
+    else if(add.noDrink)prefix="好，不附飲料，價格扣掉飲料的錢。";
+    else if(add.addDrink)prefix="好，飲料加回來，價格加回去。";
     else if(add.spicy===true)prefix="好，想吃辣的，我幫你找。";
     else if(add.light)prefix="好，幫你找清淡一點的。";
     else if(add.big)prefix="好，幫你找份量大、吃得飽的。";
@@ -971,7 +1020,12 @@ function handleUserText(raw){
     else if(add.sort==="cheap")prefix="好，幫你找便宜一點的。";
     else if(add.sort==="fast")prefix="好，幫你找快一點送到的。";
     else if(/改成|換成|更新/.test(text))prefix="沒問題，我幫你更新剛剛的條件。";
-    doRecommend(merged,[],prefix);
+    var onlyAccompaniment=(add.noDrink||add.noSoup||add.addDrink||add.wantSoup)
+      &&add.budget==null&&add.maxMinutes==null&&!add.temp&&!add.type&&!add.keyword&&!add.wantDrink
+      &&!add.excludeKeywords.length&&add.spicy==null&&!add.light&&!add.big&&!add.small&&!add.sort&&!add.sweetness&&!add.ice;
+    if(onlyAccompaniment&&state.pending&&state.pending.candidates.length&&state.sessionState==="WAITING_CONFIRM"){
+      applyAccompanimentChange(merged,prefix);
+    }else doRecommend(merged,[],prefix);
     render();scrollChat();return;
   }
   if(feedbackLike){handleFeedbackText(text);render();scrollChat();return;}
@@ -1028,7 +1082,7 @@ function directOrder(drawnItem){
   render();scrollChat();
 }
 function startOrderEntry(nextMode){
-  /* 更多入口：試試點餐走模擬模式，直接點餐走真實平台（Uber Eats），都回首頁開始點餐 */
+  /* 怎麼訂餐入口：試試點餐走模擬模式，直接點餐走真實平台（Uber Eats），都回首頁開始點餐 */
   state.tab="home";
   if(state.sessionState==="ORDERED"){
     setNotice("訂單進行中，先等這單送達。");render();return;
@@ -1134,7 +1188,7 @@ function candidateHtml(c,rank){
     '<div class="row"><p class="black cand-title">'+(rank===0?"★ ":"")+esc(c.shop)+" · "+esc(c.item)+"</p>"+
      (ratingText(c)?'<span class="rating-pill">'+ratingText(c)+"</span>":"")+"</div>"+
     '<p class="meta-line">'+esc(meta)+"</p>"+
-    '<p class="small dim drink-line">'+(c.noSoup?"不附湯":c.noDrink||!c.drinkName?"不附飲料":isSoupName(c.drinkName)?"附"+esc(c.drinkName):"附"+esc(c.drinkName)+"（"+(c.drinkHasTopping?"有料":"無料")+" · "+c.sweetnessLabel+"）")+" · "+esc(hoursText)+"</p>"+
+    '<p class="small dim drink-line">'+esc(accompanimentLabel(c).replace(/（[^）]*(微糖|無糖|半糖|少糖|全糖)[^）]*）/,""))+(c.noDrink||c.noSoup||!c.drinkName||isSoupName(c.drinkName)?"":"（"+(c.drinkHasTopping?"有料":"無料")+" · "+c.sweetnessLabel+"）")+" · "+esc(hoursText)+"</p>"+
     (rank>0?'<div class="chips"><button type="button" class="chip" data-action="choose" data-id="'+esc(c.id)+'">選這家</button></div>':"")+
     "<details><summary>為什麼推薦它？</summary><div>"+barsHtml+"</div>"+
     '<p class="small" style="margin-top:.5rem">理由：'+esc(c.reasons.join("、"))+"</p></details></li>";
@@ -1257,12 +1311,12 @@ function alarmsHtml(){
   return h;
 }
 function guideHtml(){
-  var steps=["按「直接點餐」，飯糰幫你挑","回「好呀」後，看最後確認訂單","按「確認訂單」，訂單送出並追蹤進度","吃完回來告訴飯糰口味"];
+  var steps=["試試點餐先試流程，或直接點餐挑真實平台","回「好呀」後，看最後確認訂單","按「確認訂單」，訂單送出並追蹤進度","吃完回來告訴飯糰口味"];
   return'<ol class="guide">'+steps.map(function(s,i){
     return'<li><span class="n">'+(i+1)+"</span>"+esc(s)+"</li>";
   }).join("")+"</ol>"+
-  ''+
-  '<div class="chips"><button type="button" class="btn-accent" data-action="direct-order">🍙 直接點餐</button></div>';
+  '<div class="chips"><button type="button" class="btn-soft" data-action="try-order">🍙 試試點餐</button>'+
+  '<button type="button" class="btn-accent" data-action="real-order">🍙 直接點餐</button></div>';
 }
 function smartHtml(){
   var times=[["now","現在時間"],["07:30","07:30 早餐"],["12:00","12:00 午餐"],["18:30","18:30 晚餐"],["23:30","23:30 宵夜"]];
@@ -1386,11 +1440,20 @@ function runVerification(){
   add("回饋：分開記錄",true,"先太甜再吃完了，仍問好不好吃；甜度只提實際飲料類別");
   var cNoDrink=extractConstraints("不要飲料，150元以內想吃飯");
   var rNoDrink=recommend(mergeConstraints(emptyConstraints(),cNoDrink),prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
-  add("對話：不要飲料",cNoDrink.noDrink&&rNoDrink.candidates.every(function(c){return c.noDrink&&!c.drinkName;})&&recommendText(rNoDrink.candidates[0]).indexOf("不附飲料")>=0,"不要飲料被理解，推薦與確認不附飲料");
+  var mrk=REAL_CATALOG.filter(function(c){return c.shop.indexOf("MRK")>=0;});
+  var mrkWith=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,18,0),mrk).candidates[0];
+  var mrkWithout=recommend(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料")),prefs,[],new Date(2026,11,17,18,0),mrk).candidates[0];
+  var mrkBudget=recommend(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料，110元以內")),prefs,[],new Date(2026,11,17,18,0),mrk).candidates[0];
+  var mrkBack=recommend(mergeConstraints(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料")),extractConstraints("加飲料")),prefs,[],new Date(2026,11,17,18,0),mrk).candidates[0];
+  add("對話：不要飲料變便宜",cNoDrink.noDrink&&rNoDrink.candidates.every(function(c){return c.noDrink&&!c.drinkName&&c.drinkDiscount>0;})&&recommendText(rNoDrink.candidates[0]).indexOf("不附飲料")>=0
+    &&mrkWith.total===130&&mrkWithout.total===100&&mrkWithout.drinkDiscount===30&&totalOf(mrkWithout,2)===200
+    &&recommendText(mrkWithout).indexOf("100 元，不附飲料（已扣 30 元）")>=0
+    &&mrkBudget&&mrkBudget.total===100&&mrkBack.total===130&&!mrkBack.noDrink&&mrkBack.drinkDiscount===0,
+    "MRK 無骨鹹酥雞附綠茶 130 元，不要飲料扣綠茶 30 元變 100 元（2 份 200 元），110 元預算用扣完價判斷，加飲料加回 130 元不重複扣");
   var sukiya=REAL_CATALOG.filter(function(c){return c.shop.indexOf("SUKIYA")>=0;});
   var cNoSoup=extractConstraints("想吃熱的，飯跟麵都可以，不要湯");
   var rNoSoup=recommend(mergeConstraints(emptyConstraints(),cNoSoup),prefs,[],new Date(2026,11,17,12,0),sukiya);
-  add("對話：不要湯",cNoSoup.noSoup&&rNoSoup.candidates[0].noSoup&&!rNoSoup.candidates[0].drinkName&&recommendText(rNoSoup.candidates[0]).indexOf("不附湯")>=0&&recommendText(rNoSoup.candidates[0]).indexOf("味噌湯")<0,"不要湯被理解，推薦與確認不附湯");
+  add("對話：不要湯",cNoSoup.noSoup&&rNoSoup.candidates[0].noSoup&&!rNoSoup.candidates[0].drinkName&&rNoSoup.candidates[0].total===150&&rNoSoup.candidates[0].drinkDiscount===30&&recommendText(rNoSoup.candidates[0]).indexOf("不附湯（已扣 30 元）")>=0&&recommendText(rNoSoup.candidates[0]).indexOf("味噌湯")<0,"不要湯被理解，SUKIYA 180 元扣味噌湯 30 元變 150 元，推薦與確認不附湯");
   var sukiyaScored=scoreItem(sukiya[0],prefs);
   add("湯品不標甜度與評分",sukiyaScored.sweetnessLabel===""&&recommendText(sukiyaScored).indexOf("附味噌湯")>=0&&recommendText(sukiyaScored).indexOf("味噌湯（微糖）")<0&&ratingText(sukiyaScored)==="平台 ★4.8/5 · Google ★3.7/5","味噌湯不標甜度，SUKIYA 平台 4.8 Google 3.7");
   add("對話：評分省略未查到",ratingText({rating:4.8,googleRating:null}).indexOf("未查到")<0&&ratingText({rating:null,googleRating:null})==="","評分未查到就省略");
@@ -1451,11 +1514,17 @@ function runVerification(){
   simOk=simOk&&state.messages[state.messages.length-1].text==="（模擬）還沒到用餐時間，先不打擾你。到了我會提醒。"&&JSON.stringify(state.alarms)===alarmsBefore;
   state.tab=savedTab;state.simAsking=savedSimAsking;state.sessionState=savedSession;state.pending=savedPending;state.orderAccepted=savedAccepted;state.offerGiveUp=savedGiveUp;state.messages.length=savedMsgLen;
   add("智慧鬧鐘模擬跳對話",simOk,"模擬提醒切到首頁對話呈現，詢問狀態給可點快捷，不改鬧鐘設定");
-  var moreEntryHtml=moreHtml();
-  var entryOrderOk=moreEntryHtml.indexOf('data-action="try-order"')>=0
-    &&moreEntryHtml.indexOf('data-action="try-order"')<moreEntryHtml.indexOf('data-action="real-order"')
-    &&moreEntryHtml.indexOf('data-action="real-order"')<moreEntryHtml.indexOf("怎麼訂餐")
-    &&moreEntryHtml.indexOf("試試點餐")>=0&&moreEntryHtml.indexOf("直接點餐")>=0;
+  var savedPanel=state.openPanel;state.openPanel=null;
+  var moreClosedHtml=moreHtml();
+  state.openPanel="guide";
+  var moreGuideHtml=moreHtml();
+  state.openPanel=savedPanel;
+  var guideEntryHtml=guideHtml();
+  var entryOrderOk=moreClosedHtml.indexOf('data-action="try-order"')<0&&moreClosedHtml.indexOf('data-action="real-order"')<0
+    &&guideEntryHtml.indexOf('data-action="try-order"')>=0
+    &&guideEntryHtml.indexOf('data-action="try-order"')<guideEntryHtml.indexOf('data-action="real-order"')
+    &&guideEntryHtml.indexOf("試試點餐")>=0&&guideEntryHtml.indexOf("直接點餐")>=0
+    &&moreGuideHtml.indexOf('data-action="try-order"')>=0&&moreGuideHtml.indexOf('data-action="real-order"')>=0;
   var sv2={mode:state.mode,platform:state.platform,pending:state.pending,accepted:state.orderAccepted,giveUp:state.offerGiveUp,session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,drawn:state.drawn,tab:state.tab,msgLen:state.messages.length,last:state.lastConstraints};
   state.tab="more";state.mode="real";state.platform="foodpanda";state.order=null;state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
   startOrderEntry("sim");
@@ -1465,25 +1534,20 @@ function runVerification(){
   startOrderEntry("real");
   var realEntryOk=state.mode==="real"&&state.platform==="ubereats"&&state.tab==="home"&&(!state.pending||state.pending.candidates.length<=3);
   state.mode=sv2.mode;state.platform=sv2.platform;state.pending=sv2.pending;state.orderAccepted=sv2.accepted;state.offerGiveUp=sv2.giveUp;state.sessionState=sv2.session;state.quantity=sv2.qty;state.note=sv2.note;state.order=sv2.order;state.drawn=sv2.drawn;state.tab=sv2.tab;state.lastConstraints=sv2.last;state.messages.length=sv2.msgLen;clearTimeout(advanceTimer);
-  add("更多：試試點餐與直接點餐",entryOrderOk&&tryOk&&realEntryOk,"更多最前面有試試點餐（模擬）與直接點餐（真實平台 Uber Eats），點了切模式回首頁開始點餐，顯示三家就好");
+  add("怎麼訂餐：試試點餐與直接點餐",entryOrderOk&&tryOk&&realEntryOk,"試試點餐（模擬）與直接點餐（真實平台 Uber Eats）兩個按鈕在怎麼訂餐面板裡，更多清單不重複放；點了切模式回首頁開始點餐，顯示三家就好");
   state.verifyResults=results;
   return results;
 }
 function moreHtml(){
   var panels=[
-    ["guide","怎麼訂餐","直接點餐、回好呀、確認訂單",guideHtml],
+    ["guide","怎麼訂餐","試試點餐或直接點餐、回好呀、確認訂單",guideHtml],
     ["smart","智慧鬧鐘","試試看會不會提醒",smartHtml],
     ["habits","我的習慣","甜度與口味偏好，可改",habitsHtml],
     ["records","用餐紀錄","常訂店家與習慣摘要",mealRecordsHtml],
     ["demo","示範情境","九步驟迴圈，第9步回第1步",demoHtml],
     ["verify","驗證清單","一鍵檢查，逐項確認",verifyHtml]
   ];
-  var entries=
-    '<div class="panel"><button type="button" class="head" data-action="try-order">'+
-      '<span class="grow"><span class="t">🍙 試試點餐</span><span class="d">模擬模式，先試流程</span></span><span>›</span></button></div>'+
-    '<div class="panel"><button type="button" class="head" data-action="real-order">'+
-      '<span class="grow"><span class="t">🍙 直接點餐</span><span class="d">真實平台 · Uber Eats</span></span><span>›</span></button></div>';
-  return'<section class="block"><div class="section-head"><h2>更多</h2></div>'+entries+panels.map(function(p){
+  return'<section class="block"><div class="section-head"><h2>更多</h2></div>'+panels.map(function(p){
     var open=state.openPanel===p[0];
     return'<div class="panel"><button type="button" class="head" data-action="panel" data-panel="'+p[0]+'" aria-expanded="'+open+'">'+
       '<span class="grow"><span class="t">'+p[1]+'</span><span class="d">'+p[2]+'</span></span><span>'+(open?"⌃":"⌄")+"</span></button>"+
