@@ -845,7 +845,6 @@ function heroHtml(){
   if(state.notice)h+='<p class="notice pop-in" role="status">'+esc(state.notice)+"</p>";
   h+='<button type="button" class="direct-btn" data-action="direct-order">'+
     (state.sessionState==="ORDERED"?"訂單進行中 · 看進度":"🍙 直接點餐")+"</button>";
-  h+='<p class="direct-hint">飯糰幫你挑，回「好呀」後確認訂單。</p>';
   return h+"</section>";
 }
 function tabsHtml(){
