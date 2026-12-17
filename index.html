@@ -331,7 +331,16 @@ var HOURS={
  "龍岡小林雞排":{h:[[mins(10,30),mins(14,30)],[mins(10,30),mins(17,45)],null,[mins(10,30),mins(17,45)],[mins(10,30),mins(17,45)],[mins(10,30),mins(17,45)],[mins(10,30),mins(14,30)]],label:"10:30–17:45（週二休、假日到 14:30）"},
  "金讚魯肉飯":{h:[[mins(12,30),mins(22,30)],null,[mins(12),mins(22)],[mins(12),mins(22)],[mins(12),mins(22)],[mins(13),mins(22,30)],[mins(13),mins(22,30)]],label:"12:00–22:00（週一休、假日略不同）"},
  "三商巧福 中壢三店 4226":{h:daily(mins(11),mins(20,45)),label:"11:00–20:45"},
- "永川牛肉麵":{h:"24",label:"24 小時營業"}
+ "永川牛肉麵":{h:"24",label:"24 小時營業"},
+ /* 早上 8 點有營業（Uber Eats 查證） */
+ "中原夜市 早啊早餐店":{h:daily(mins(6,40),mins(13)),label:"06:40–13:00"},
+ "晨間廚房 中壢中原店":{h:daily(mins(6,30),mins(13)),label:"06:30–13:00"},
+ "紫米好食堂":{h:daily(mins(6,30),mins(12,45)),label:"06:30–12:45"},
+ "張姊姊飯糰":{h:[[mins(5,45),mins(11,45)],null,[mins(5,45),mins(11,45)],[mins(5,45),mins(11,45)],[mins(5,45),mins(11,45)],[mins(5,45),mins(11,45)],[mins(5,45),mins(11,45)]],label:"05:45–11:45（週一休）"},
+ "糰日常日式飯糰 中原店":{h:[[mins(6,45),mins(13,30)],null,[mins(6,45),mins(13,30)],[mins(6,45),mins(13,30)],[mins(6,45),mins(13,30)],[mins(6,45),mins(13,30)],[mins(6,45),mins(13,30)]],label:"06:45–13:30（週一休）"},
+ "拉亞漢堡 中壢自強國中":{h:[[mins(6,30),mins(14,15)],[mins(6,15),mins(13,30)],[mins(6,15),mins(13,30)],null,[mins(6,15),mins(13,30)],[mins(6,15),mins(13,30)],[mins(6,30),mins(14,15)]],label:"06:15–13:30（週三休、假日 06:30–14:15）"},
+ "永和豆漿世家 自營店":{h:[[mins(4,45),mins(10,30)],[mins(4,45),mins(10,45)],[mins(4,45),mins(10,30)],[mins(4,45),mins(10,30)],[mins(4,45),mins(10,30)],[mins(4,45),mins(11)],[mins(5,15),mins(10,30)]],label:"04:45–10:30（各日略不同）"},
+ "筱芸永和豆漿 中原店":{h:daily(mins(18),mins(34,20)),label:"18:00–10:20"}
 };
 function hoursOf(item){return item.hours||HOURS[item.shop]||null;}
 function isOpen(item,when){
@@ -341,8 +350,7 @@ function isOpen(item,when){
   var today=info.h[day], yest=info.h[(day+6)%7];
   if(today&&now>=today[0]&&now<Math.min(today[1],1440))return true;
   if(yest&&yest[1]>1440&&now<yest[1]-1440)return true;
-  if(!today) return null;
-  return false;
+  return false; /* 查證過但今天休息/該時段沒開 */
 }
 function nextOpenLabel(item,when){
   var info=hoursOf(item); if(!info||info.h==="24")return "";
@@ -402,7 +410,16 @@ var REAL_CATALOG=[
  real("金讚魯肉飯","雞排套餐",190,4.8,20,"hot","rice",""),
  real("三商巧福 中壢三店 4226","原汁牛肉麵套餐",295,4.8,20,"hot","noodle",""),
  real("永川牛肉麵","川味牛肉麵",250,4.8,20,"hot","noodle",""),
- real("清心福全 中壢中和店","珍珠奶茶",65,null,15,"cold","other","珍珠奶茶",true,true)
+ real("清心福全 中壢中和店","珍珠奶茶",65,null,15,"cold","other","珍珠奶茶",true,true),
+ /* 早餐：早上 8 點有營業 */
+ real("中原夜市 早啊早餐店","辣炒泡麵",100,5.0,15,"hot","noodle",""),
+ real("晨間廚房 中壢中原店","台式炒泡麵",130,4.9,15,"hot","noodle",""),
+ real("紫米好食堂","葷的紫米飯糰",75,4.5,20,"room","rice",""),
+ real("張姊姊飯糰","傳統飯糰套餐",70,4.8,20,"room","rice",""),
+ real("糰日常日式飯糰 中原店","蜜汁柴魚飯糰",55,4.8,15,"room","rice",""),
+ real("拉亞漢堡 中壢自強國中","起司厚牛漢堡",89,4.9,20,"hot","other",""),
+ real("永和豆漿世家 自營店","招牌韭菜鍋貼",77,4.9,20,"hot","other",""),
+ real("筱芸永和豆漿 中原店","小籠包",100,null,15,"hot","other","")
 ];
 var GOOGLE_RATINGS={"猛甲生魚片 中壢店": 4.9, "不早脆皮雞排中壢龍崗店": 4.5, "嘉義順 蚵仔煎 中壢中央西店": 3.9, "中原夜市 酉客棧": 4.7, "微笑幫清粥小菜": 4.0, "哈牛堡牛排館": 3.9, "餃餃好喫 深夜食堂": 4.5, "陳記鹹酥雞-中園總店": 4.4, "阿秋鹹粥 中原店": 4.0, "全家便利商店 中壢弘志店_015509": 2.0, "21Plus風味館烤雞炸雞專門店": 3.4, "すき家 SUKIYA 中壢中原店": 3.7, "超二代飯糰": 3.6, "中原夜市 MRK第一鹽酥雞": 3.9, "肯德基KFC 中壢環中東二店": 3.5};
 REAL_CATALOG.forEach(function(c){if(GOOGLE_RATINGS[c.shop]!=null)c.googleRating=GOOGLE_RATINGS[c.shop];});
@@ -502,7 +519,7 @@ function accompanimentLabel(c){
 }
 var DRINK_ONLY_ITEMS=["珍珠奶茶","椰果紅茶","布丁奶茶","仙草奶茶","冬瓜茶","古早味紅茶","茉香綠茶","四季春烏龍","紅茶","綠茶","奶茶","手搖飲"];
 function isDrinkOnly(item){return !!item.drinkOnly||DRINK_ONLY_ITEMS.indexOf(item.item)>=0;}
-function emptyConstraints(){return{budget:null,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false,addDrink:false,spicy:null,light:false,big:false,small:false,sort:null,sweetness:null,ice:null,clearBudget:false,clearTemp:false,clearSpicy:false,noDrink:false,noSoup:false,wantSoup:false,pickup:false};}
+function emptyConstraints(){return{meal:null,targetMinutes:null,budget:null,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false,addDrink:false,spicy:null,light:false,big:false,small:false,sort:null,sweetness:null,ice:null,clearBudget:false,clearTemp:false,clearSpicy:false,noDrink:false,noSoup:false,wantSoup:false,pickup:false};}
 function passesHard(item,c){
   if(c.budget!=null&&effectiveTotal(item,c,1)>c.budget)return false;
   var hay=item.shop+item.item+item.drinkName;
@@ -527,7 +544,7 @@ function recommend(constraints,prefs,excludeIds,when,catalogOverride){
   }else{
     pool=pool.filter(function(i){return !isDrinkOnly(i);});
   }
-  var openPool=pool.filter(function(i){return isOpen(i,when)===true;}); /* 只推薦現在有營業的 */
+  var openPool=pool.filter(function(i){return isOpen(i,when)===true;}); /* 只推薦目標時段有營業的：休息/未查證任何時段都不推 */
   var closedCount=pool.length-openPool.length;
   var usable=openPool;
   var matched=usable.filter(function(i){return passesHard(i,applied);});
@@ -567,8 +584,18 @@ function recommend(constraints,prefs,excludeIds,when,catalogOverride){
 
 /* ---------- 對話解析 ---------- */
 var KEYWORDS=["雞排","鹹酥雞","牛肉麵","拉麵","便當","滷肉飯","丼飯","炒飯","咖哩","壽司","沙拉","鍋貼","涼麵","飯糰","鹹粥","粥","雞腿","牛丼","水餃","臭臭鍋","珍珠奶茶","冬瓜茶","健康餐盒","鹹水雞","蚵仔煎","碳烤","牛排","漢堡","炸雞","烤雞","鴨血","生魚片","麵線","串燒"];
+var MEAL_TARGET={"早餐":480,"早午餐":600,"午餐":720,"點心":900,"晚餐":1110,"宵夜":1410};
+function targetWhen(c){
+  var d=new Date();
+  if(c&&c.targetMinutes!=null)d.setHours(Math.floor(c.targetMinutes/60),c.targetMinutes%60,0,0);
+  return d;
+}
 function extractConstraints(text){
   var c=emptyConstraints();
+  /* 目標時段：推薦早餐用早上 8 點看營業，午餐/晚餐/宵夜同理，不只看現在 */
+  for(var mealName in MEAL_TARGET)if(text.indexOf(mealName)>=0){c.meal=mealName;c.targetMinutes=MEAL_TARGET[mealName];break;}
+  var tm=text.match(/(凌晨|早上|上午|中午|下午|傍晚|晚上|夜裡)\s*(\d{1,2})\s*點(?:(\d{1,2})\s*分)?/);
+  if(tm){var th=Number(tm[2]);if((tm[1]==="下午"||tm[1]==="傍晚"||tm[1]==="晚上")&&th<12)th+=12;if(tm[1]==="中午"&&th<11)th+=12;c.targetMinutes=th*60+Number(tm[3]||0);if(!c.meal)c.meal=mealNameByHour(th);}
   var cn={"一百":100,"一百五":150,"一百五十":150,"兩百":200,"二百":200,"三百":300,"四百":400,"五百":500};
   for(var k in cn)if(text.indexOf(k)>=0&&/(元|塊|預算|以內|以下|左右|不要超過)/.test(text))c.budget=cn[k];
   var bm=text.match(/(?:預算|不要超過|不超過|控制在|大概|約)?\s*(\d{2,4})\s*(元|塊)?\s*(以內|以下|內|左右)?/);
@@ -626,7 +653,7 @@ function extractConstraints(text){
 }
 function mergeConstraints(base,add){
   var c=Object.assign({},base||emptyConstraints());
-  ["budget","maxMinutes","temp","type","keyword","spicy","sort","sweetness","ice"].forEach(function(k){if(add[k]!=null)c[k]=add[k];});
+  ["meal","targetMinutes","budget","maxMinutes","temp","type","keyword","spicy","sort","sweetness","ice"].forEach(function(k){if(add[k]!=null)c[k]=add[k];});
   if(add.light)c.light=true; if(add.big){c.big=true;c.small=false;} if(add.small){c.small=true;c.big=false;}
   if(add.clearBudget)c.budget=null;
   if(add.clearTemp)c.temp=null;
@@ -642,7 +669,7 @@ function mergeConstraints(base,add){
     .filter(function(v,i,a){return a.indexOf(v)===i;});
   return c;
 }
-function hasAnyCond(c){return c.budget!=null||c.maxMinutes!=null||c.temp||c.type||c.keyword||c.wantDrink||c.addDrink||c.excludeKeywords.length||c.spicy!=null||c.noDrink||c.noSoup||c.wantSoup||c.light||c.big||c.small||c.sort||c.sweetness||c.ice||c.clearBudget||c.clearTemp||c.clearSpicy;}
+function hasAnyCond(c){return c.meal!=null||c.targetMinutes!=null||c.budget!=null||c.maxMinutes!=null||c.temp||c.type||c.keyword||c.wantDrink||c.addDrink||c.excludeKeywords.length||c.spicy!=null||c.noDrink||c.noSoup||c.wantSoup||c.light||c.big||c.small||c.sort||c.sweetness||c.ice||c.clearBudget||c.clearTemp||c.clearSpicy;}
 var replySeq=0;
 function pick(arr){replySeq+=1;return arr[(replySeq-1)%arr.length];}
 /* ---------- 狀態 ---------- */
@@ -698,7 +725,7 @@ function freshState(keep){
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
     favorites:keep&&prev?prev.favorites:defaultFavorites(),favSeq:keep&&prev?prev.favSeq:7,
     drawnFavId:keep&&prev?prev.drawnFavId:1,favForm:null,
-    simTime:"now",simLoc:"dorm",simResult:"",simAsking:false,
+    simTime:"now",simLoc:"dorm",simResult:"",simAsking:false,simTargetMinutes:null,
     mode:prev?prev.mode:DEFAULT_MODE,platform:prev?prev.platform:"ubereats",
     prefs:keep&&prev?prev.prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
     checklist:{},verifyResults:null,demoStep:0
@@ -793,7 +820,15 @@ var SHOP_ALIASES={
  "義大利麵小館":["義大利麵"],
  "早午餐研究所":["早午餐"],
  "韓式拌飯屋":["韓式拌飯","拌飯屋"],
- "手搖飲料站":["手搖飲料","手搖"]
+ "手搖飲料站":["手搖飲料","手搖"],
+ "中原夜市 早啊早餐店":["早啊早餐店","早啊"],
+ "晨間廚房 中壢中原店":["晨間廚房"],
+ "紫米好食堂":["紫米好食堂","紫米飯糰"],
+ "張姊姊飯糰":["張姊姊"],
+ "糰日常日式飯糰 中原店":["糰日常"],
+ "拉亞漢堡 中壢自強國中":["拉亞漢堡","拉亞"],
+ "永和豆漿世家 自營店":["永和豆漿世家"],
+ "筱芸永和豆漿 中原店":["筱芸永和豆漿","筱芸"]
 };
 function normalizeShopText(t){
   return String(t||"").toLowerCase().replace(/[\s\-_·・.。！!？?，,、：:；;（）()「」『』"']/g,"");
@@ -846,6 +881,7 @@ function finalizeCandidate(c,applied){
   return c;
 }
 function doRecommendSpecified(resolved,constraints){
+  var when=targetWhen(constraints);
   if(state.mode==="real"&&state.platform==="foodpanda"){
     state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
     pushMsg("assistant","Foodpanda 店家還沒查證，先改用 Uber Eats，我再幫你找。");
@@ -862,13 +898,13 @@ function doRecommendSpecified(resolved,constraints){
   }
   var item=resolved.item;
   if(resolved.status!=="ok"){
-    var info=hoursOf(item),next=nextOpenLabel(item);
+    var info=hoursOf(item),next=nextOpenLabel(item,when);
     state.pending={candidates:[],constraints:constraints,excludedIds:[],specifiedClosed:true};
     state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
     if(resolved.status==="closed"){
-      pushMsg("assistant",item.shop+"現在休息"+(info?"（營業時間 "+info.label+"）":"")+(next?"，"+next:"")+"。要換一家，還是先算了？");
+      pushMsg("assistant",item.shop+((constraints&&constraints.meal)?constraints.meal+"時段休息":"現在休息")+(info?"（營業時間 "+info.label+"）":"")+(next?"，"+next:"")+"。要換一家，還是先算了？");
     }else{
-      pushMsg("assistant",item.shop+"的營業時間還沒查證，我不能確定現在有沒有營業。要換一家，還是先算了？");
+      pushMsg("assistant",item.shop+"的營業時間還沒查證，我不能確定有沒有營業，先不推薦。要換一家，還是先算了？");
     }
     return;
   }
@@ -878,7 +914,7 @@ function doRecommendSpecified(resolved,constraints){
   if(isDrinkOnly(item))applied.wantDrink=true;
   state.lastConstraints=applied;
   var top=finalizeCandidate(scoreItem(item,state.prefs,applied),applied);
-  var others=recommend(applied,state.prefs,[item.id]).candidates.slice(0,2);
+  var others=recommend(applied,state.prefs,[item.id],when).candidates.slice(0,2);
   state.pending={candidates:[top].concat(others),relaxed:[],constraints:applied,excludedIds:[]};
   state.quantity=1;state.note="";state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
   pushMsg("assistant","好，指定這家。"+recommendText(top));
@@ -890,7 +926,7 @@ function doRecommend(constraints,excludedIds,prefix){
     return;
   }
   state.lastConstraints=constraints;
-  var result=recommend(constraints,state.prefs,excludedIds||[]);
+  var result=recommend(constraints,state.prefs,excludedIds||[],targetWhen(constraints));
   if(result.allExcluded){
     state.pending=null;state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="IDLE";
     pushMsg("assistant","目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？忌口我不會放寬喔。");
@@ -899,16 +935,16 @@ function doRecommend(constraints,excludedIds,prefix){
   if(result.askTemp){
     state.pending={candidates:[],relaxed:result.relaxed,constraints:constraints,excludedIds:excludedIds||[],askTemp:true};
     state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
-    pushMsg("assistant","符合的店現在都休息，晚點再找。");
+    pushMsg("assistant",(constraints&&constraints.meal)?"符合的店"+constraints.meal+"時段都休息，換個時段再找。":"符合的店現在都休息，晚點再找。");
     return;
   }
   if(!result.candidates.length){
     if(state.pending&&state.pending.candidates.length){
       var kept=state.pending.candidates[0];state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="WAITING_CONFIRM";
-      pushMsg("assistant","現在沒有其他營業中的店可以換了，先保留剛剛的推薦："+kept.shop+"的"+kept.item+"。要這家回「好呀」。");
+      pushMsg("assistant","這個時段沒有其他營業中的店可以換了，先保留剛剛的推薦："+kept.shop+"的"+kept.item+"。要這家回「好呀」。");
     }else{
       state.pending=null;state.orderAccepted=false;state.offerGiveUp=true;state.sessionState="IDLE";
-      pushMsg("assistant",result.allClosed?"現在沒有營業中的店，晚點再來看看。":"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？");
+      pushMsg("assistant",result.allClosed?((constraints&&constraints.meal)?constraints.meal+"時段沒有營業中的店，換個時段再看看。":"現在沒有營業中的店，晚點再來看看。"):"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？");
     }
     return;
   }
@@ -936,8 +972,8 @@ function placeOrder(){
     state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
     return;
   }
-  if(isOpen(top)!==true){
-    pushMsg("assistant",top.shop+"現在休息了，我們換一間好嗎？"+nextOpenLabel(top)+"。");
+  if(isOpen(top,targetWhen(state.pending.constraints))!==true){
+    pushMsg("assistant",top.shop+"這個時段休息，我們換一間好嗎？"+nextOpenLabel(top,targetWhen(state.pending.constraints))+"。");
     state.orderAccepted=false;return;
   }
   /* 真實平台與模擬模式都在網站內模擬完整訂餐流程，不真的串平台下單或付款 */
@@ -1101,6 +1137,8 @@ function handleUserText(raw){
   var text=String(raw||"").trim();
   if(!text){pushMsg("assistant","想不到要吃什麼也沒關係，我可以幫你推薦。");render();return;}
   pushMsg("user",text);
+  var simTarget=(state.simAsking&&state.simTargetMinutes!=null)?state.simTargetMinutes:null;
+  function withSimTarget(c){if(simTarget!=null&&c&&c.targetMinutes==null){c.targetMinutes=simTarget;c.meal=c.meal||mealNameByHour(Math.floor(simTarget/60));}return c;}
   if(state.sessionState==="ASKING"){state.sessionState="IDLE";state.simAsking=false;}
   var inMeal=state.sessionState==="EATING"||state.sessionState==="FEEDBACK";
   var feedbackLike=/吃完|吃飽|太甜|太淡|不夠甜|剛剛好|太冰|不夠冰|太辣|分量太少|份量太少|太貴|很好吃|好吃|普通|不好吃|難吃|不喜歡這間店/.test(text);
@@ -1129,12 +1167,12 @@ function handleUserText(raw){
     pushMsg("assistant","你已經有一筆進行中的訂單，要再新增一筆嗎？先等這單送達，我們再點下一餐。");
     render();scrollChat();return;
   }
-  var specified=resolveSpecifiedShop(text);
+  var specAdd0=extractConstraints(text);
+  var specBase0=(state.pending&&state.sessionState==="WAITING_CONFIRM")?state.pending.constraints:state.lastConstraints;
+  var specMerged0=withSimTarget(specBase0?mergeConstraints(specBase0,specAdd0):specAdd0);
+  var specified=resolveSpecifiedShop(text,targetWhen(specMerged0));
   if(specified){
-    var specBase=(state.pending&&state.sessionState==="WAITING_CONFIRM")?state.pending.constraints:state.lastConstraints;
-    var specAdd=extractConstraints(text);
-    var specMerged=specBase?mergeConstraints(specBase,specAdd):specAdd;
-    doRecommendSpecified(specified,specMerged);
+    doRecommendSpecified(specified,specMerged0);
     render();scrollChat();return;
   }
   if(/放寬預算/.test(text)){
@@ -1187,14 +1225,14 @@ function handleUserText(raw){
     if(state.pending&&state.pending.candidates.length){
       var excluded=(state.pending.excludedIds||[]).concat([state.pending.candidates[0].id]);
       doRecommend(/換個方向/.test(text)?emptyConstraints():state.pending.constraints,excluded,pick(["沒問題，我再幫你換其他選擇。","好，換一家看看。","收到，這家先跳過。"]));
-    }else doRecommend(emptyConstraints(),[],"好，我再幫你找一些不同的選擇。");
+    }else doRecommend(withSimTarget(emptyConstraints()),[],"好，我再幫你找一些不同的選擇。");
     render();scrollChat();return;
   }
   if(/^(隨便|隨便吃|都可以|幫我決定|選擇困難|不知道吃什麼|不知道要吃什麼)[。！!~～ ]*$/.test(text)){
-    doRecommend(state.lastConstraints||emptyConstraints(),[],pick(["好，我幫你挑。","交給我，我幫你決定。"]));render();scrollChat();return;
+    doRecommend(withSimTarget(state.lastConstraints?Object.assign({},state.lastConstraints):emptyConstraints()),[],pick(["好，我幫你挑。","交給我，我幫你決定。"]));render();scrollChat();return;
   }
   if(/有什麼好吃|推薦一下|推薦吃的|幫我挑一餐|直接點餐/.test(text)){
-    doRecommend(state.lastConstraints||emptyConstraints(),[],pick(["好，我幫你看看現在有什麼好吃的。","來，我幫你挑。"]));render();scrollChat();return;
+    doRecommend(withSimTarget(state.lastConstraints?Object.assign({},state.lastConstraints):emptyConstraints()),[],pick(["好，我幫你看看這個時段有什麼好吃的。","來，我幫你挑。"]));render();scrollChat();return;
   }
   if(/肚子餓|我餓了|餓了|好餓|超餓|餓扁|想吃東西/.test(text)&&!hasAnyCond(extractConstraints(text))){
     pushMsg("assistant",pick(["想吃什麼呢？我可以幫你找找看。飯、麵、熱的、冰的都可以告訴我。","餓了就交給我。想吃辣的、清淡的，還是份量大的？","來，先告訴我預算或想吃的類型，我馬上幫你找。"]));
@@ -1219,7 +1257,7 @@ function handleUserText(raw){
   if(/重新來|全部重來|條件重設/.test(text)){state.lastConstraints=null;doRecommend(emptyConstraints(),[],"好，條件全部重來，我重新幫你挑。");render();scrollChat();return;}
   if(/想吃|要吃|想喝|推薦|幫我挑|來一份|來一杯|餓|改成|換成|改吃|更新條件|不要|元以內|清淡|份量/.test(text)||hasCond){
     var baseC=(state.pending&&state.sessionState==="WAITING_CONFIRM")?state.pending.constraints:state.lastConstraints;
-    var merged=baseC?mergeConstraints(baseC,add):add;
+    var merged=withSimTarget(baseC?mergeConstraints(baseC,add):add);
     var prefix="";
     if(/我想吃麵|想吃麵/.test(text))prefix="沒問題，幫你找一些麵食選擇。";
     else if(add.temp==="hot")prefix="好的，我會優先幫你找熱食。";
@@ -1272,7 +1310,7 @@ function simulateReminder(simTime,simLoc){
   if(simTime&&simTime!=="now"){var parts=simTime.split(":");when.setHours(Number(parts[0]),Number(parts[1]),0,0);}
   var h=when.getHours()*60+when.getMinutes();
   var inWindow=(h>=mins(7)&&h<=mins(9))||(h>=mins(11,30)&&h<=mins(13,30))||(h>=mins(17,30)&&h<=mins(19,30))||h>=mins(22)||h<mins(2);
-  state.simResult="";
+  state.simResult="";state.simTargetMinutes=h;
   if(!inWindow){
     /* 還沒到用餐時間：不跳去對話、不新增訊息，直接在智慧鬧鐘面板下面說明不會通知 */
     state.simResult="還沒到用餐時間，不會通知。到了我會提醒。";
@@ -1373,6 +1411,12 @@ function directOrder(drawnItem){
   }
   if(drawnItem){
     pushMsg("user","直接點餐，幫我挑一餐");
+    if(isOpen(drawnItem)!==true){
+      pushMsg("assistant",drawnItem.shop+(isOpen(drawnItem)===false?"現在休息":"營業時間還沒查證")+"，先不推薦。換一家，還是先算了？");
+      state.pending={candidates:[],constraints:emptyConstraints(),excludedIds:[],specifiedClosed:true};
+      state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
+      render();scrollChat();return;
+    }
     var c=scoreItem(drawnItem,state.prefs);
     state.pending={candidates:[c],relaxed:[],constraints:emptyConstraints(),excludedIds:[]};
     state.quantity=1;state.note="";state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
@@ -1490,12 +1534,12 @@ function candidateHtml(c,rank){
     return'<div class="bar-row"><span class="lab">'+b[0]+'</span><div class="bar-track"><div class="bar-fill" style="width:'+
       Math.min(100,b[1]/b[2]*100)+'%"></div></div><span class="val">'+(b[1]/b[2]*5).toFixed(1)+" / 5</span></div>";
   }).join("");
-  var open=isOpen(c);
+  var open=isOpen(c,targetWhen(state.pending&&state.pending.constraints));
   var feeLabel=(c.fee||0)===0?"免運費":"外送費 "+c.fee+" 元";
   var meta="含外送 "+c.total+" 元 · "+(c.distanceM?(c.distanceM>=1000?(c.distanceM/1000).toFixed(1)+" 公里":c.distanceM+" 公尺")+" · ":"")+"約 "+c.etaMinutes+" 分鐘 · "+feeLabel;
   var info=hoursOf(c);
   var hoursLabel=info?String(info.label).replace(/(營業時間以平台為準)(\s*·\s*\1)+/g,"$1"):"營業時間以平台為準";
-  var hoursText="🕐 "+hoursLabel+(info?(open===true?" · 營業中":open===false?" · 現在休息":""):"");
+  var hoursText="🕐 "+hoursLabel+(info?(open===true?" · 該時段營業中":open===false?" · 該時段休息":""):"");
   return'<li class="candidate'+(rank===0?" top":"")+'">'+
     '<div class="row"><p class="black cand-title">'+(rank===0?"★ ":"")+esc(c.shop)+" · "+esc(c.item)+"</p>"+
      (ratingText(c)?'<span class="rating-pill">'+ratingText(c)+"</span>":"")+"</div>"+
@@ -2000,6 +2044,26 @@ function runVerification(){
   state.order=svFav.order;state.tab=svFav.tab;state.lastConstraints=svFav.last;state.notice=svFav.notice;state.noticeKind=svFav.noticeKind;
   state.messages.length=svFav.msgLen;clearTimeout(advanceTimer);
   add("訂餐幫手：常訂清單",favUiOk&&drawOk&&crudOk&&favOrderOk,"鬧鐘分頁下方訂餐幫手與常訂清單為兩個獨立區塊（各自標題、明顯間隔，＋加常訂在常訂清單標題旁）；從常訂清單抽一家（再抽不重複上一家）、常訂 7 家次數與複製訊息/編輯/刪除；新增編輯刪除與複製綠字提示；模擬模式點直接點餐切真實平台 Uber Eats 推薦該店進好呀確認，休息明說給換一家/算了");
+  /* 各時段推薦池：只推該時段有營業，休息/未查證不推 */
+  var mealPoolsOk=REAL_CATALOG.length===48;
+  var mealPoolDetail=[];
+  [["早餐",8],["午餐",12],["晚餐",18],["宵夜",23]].forEach(function(mp){
+    var whenMp=new Date(2026,11,18,mp[1],mp[0]==="晚餐"?30:0); /* 2026-12-18 週五 */
+    var rMp=recommend(extractConstraints("推薦"+mp[0]),prefs,[],whenMp,REAL_CATALOG);
+    var poolMp=REAL_CATALOG.filter(function(c){return !isDrinkOnly(c)&&isOpen(c,whenMp)===true;});
+    mealPoolsOk=mealPoolsOk&&rMp.candidates.length===3&&rMp.candidates.every(function(c){return isOpen(c,whenMp)===true;});
+    mealPoolDetail.push(mp[0]+" "+poolMp.length+" 家");
+  });
+  var mon8=new Date(2026,11,21,8,0); /* 週一 08:00 */
+  var breakfastNames=["中原夜市 早啊早餐店","晨間廚房 中壢中原店","紫米好食堂","張姊姊飯糰","糰日常日式飯糰 中原店","拉亞漢堡 中壢自強國中","永和豆漿世家 自營店","筱芸永和豆漿 中原店"];
+  var fri8=new Date(2026,11,18,8,0);
+  mealPoolsOk=mealPoolsOk&&breakfastNames.every(function(n){
+    var it=REAL_CATALOG.filter(function(c){return c.shop===n;})[0];
+    return it&&isOpen(it,fri8)===true;
+  })&&isOpen(REAL_CATALOG.filter(function(c){return c.shop==="張姊姊飯糰";})[0],mon8)===false
+    &&extractConstraints("推薦早餐").targetMinutes===480&&extractConstraints("早上8點有什麼").targetMinutes===480
+    &&extractConstraints("推薦宵夜").targetMinutes===1410;
+  add("各時段只推有營業",mealPoolsOk,"真實目錄 48 家；"+mealPoolDetail.join("、")+"（推薦 3 家全為該時段營業中）；新增 8 家早餐店週五 08:00 全營業，張姊姊飯糰週一休不推；推薦早餐/早上8點用 08:00 篩店、宵夜用 23:30 篩店");
   state.verifyResults=results;
   return results;
 }
