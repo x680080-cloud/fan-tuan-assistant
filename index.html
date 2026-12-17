@@ -377,20 +377,27 @@ var REAL_CATALOG=[
 var GOOGLE_RATINGS={"猛甲生魚片 中壢店": 4.9, "不早脆皮雞排中壢龍崗店": 4.5, "嘉義順 蚵仔煎 中壢中央西店": 3.9, "中原夜市 酉客棧": 4.7, "微笑幫清粥小菜": 4.0, "哈牛堡牛排館": 3.9, "餃餃好喫 深夜食堂": 4.5, "陳記鹹酥雞-中園總店": 4.4, "阿秋鹹粥 中原店": 4.0, "全家便利商店 中壢弘志店_015509": 2.0, "21Plus風味館烤雞炸雞專門店": 3.4, "すき家 SUKIYA 中壢中原店": 3.7, "超二代飯糰": 3.6, "中原夜市 MRK第一鹽酥雞": 3.9, "肯德基KFC 中壢環中東二店": 3.5};
 REAL_CATALOG.forEach(function(c){if(GOOGLE_RATINGS[c.shop]!=null)c.googleRating=GOOGLE_RATINGS[c.shop];});
 /* ---------- 模擬模式店家 ---------- */
-function sim(shop,item,price,rating,eta,temp,type,drink,dist,fee,promo,promoOff,hours){
+function sim(shop,item,price,rating,eta,temp,type,drink,dist,fee,promo,promoOff,hours,drinkOnly){
   return{id:"sim-"+shop,shop:shop,item:item,price:price,rating:rating,etaMinutes:eta,temp:temp,type:type,
-    drinkName:drink||"飲料",drinkHasTopping:false,distanceM:dist,promo:promo||"",promoOff:promoOff||0,fee:fee||0,
-    real:false,googleRating:null,drinkOnly:false,hours:hours||null};
+    drinkName:drink||"飲料",drinkHasTopping:!!drinkOnly,distanceM:dist,promo:promo||"",promoOff:promoOff||0,fee:fee||0,
+    real:false,googleRating:null,drinkOnly:!!drinkOnly,hours:hours||null};
 }
 var SIM_CATALOG=[
  sim("劉阿豪的牛肉麵","紅燒牛肉麵",160,4.8,15,"hot","noodle","冬瓜茶",425,0,"附冬瓜茶",0,{h:daily(mins(11),mins(26)),label:"11:00–02:00"}),
  sim("飯糰之家","招牌飯糰",65,4.6,10,"room","rice","紅茶",300,0,"",0,{h:daily(mins(6),mins(13)),label:"06:00–13:00"}),
- sim("熱湯麵館","番茄雞蛋麵",120,4.7,18,"hot","noodle","綠茶",650,15,"",0,{h:daily(mins(10),mins(26)),label:"10:00–02:00"}),
- sim("阿嬤滷肉飯","滷肉飯便當",110,4.9,14,"hot","rice","冬瓜茶",500,0,"滿百折10",10,{h:daily(mins(10,30),mins(21)),label:"10:30–21:00"}),
- sim("小巷咖哩屋","雞肉咖哩飯",180,4.7,22,"hot","rice","紅茶",900,20,"",0,{h:daily(mins(11),mins(21,30)),label:"11:00–21:30"}),
+ sim("熱湯麵館","番茄雞蛋麵",120,4.7,18,"hot","noodle","綠茶",650,15,"",0,{h:daily(mins(10),mins(28)),label:"10:00–04:00"}),
+ sim("阿嬤滷肉飯","滷肉飯便當",110,4.9,14,"hot","rice","冬瓜茶",500,0,"滿百折10",10,{h:daily(mins(10,30),mins(23)),label:"10:30–23:00"}),
+ sim("小巷咖哩屋","雞肉咖哩飯",180,4.7,22,"hot","rice","紅茶",900,20,"",0,{h:daily(mins(11),mins(22)),label:"11:00–22:00"}),
  sim("清爽沙拉吧","雞胸沙拉",150,4.5,16,"cold","other","綠茶",700,15,"",0,{h:daily(mins(9),mins(20)),label:"09:00–20:00"}),
  sim("夜市鹽酥雞","無骨鹽酥雞",130,4.8,20,"hot","other","冬瓜茶",800,0,"",0,{h:daily(mins(16),mins(29)),label:"16:00–05:00"}),
- sim("巷口水餃店","高麗菜水餃",90,4.6,13,"hot","other","紅茶",450,0,"",0,{h:daily(mins(10),mins(22)),label:"10:00–22:00"})
+ sim("巷口水餃店","高麗菜水餃",90,4.6,13,"hot","other","紅茶",450,0,"",0,{h:daily(mins(10),mins(26)),label:"10:00–02:00"}),
+ sim("深夜滷味攤","麻辣滷味拼盤",170,4.7,19,"hot","other","冬瓜茶",750,10,"",0,{h:daily(mins(16),mins(28,30)),label:"16:00–04:30"}),
+ sim("阿伯鹹粥","皮蛋瘦肉粥",95,4.6,12,"hot","rice","紅茶",550,0,"",0,{h:"24",label:"24 小時營業"}),
+ sim("椒麻雞腿飯","椒麻雞腿飯",190,4.8,21,"hot","rice","綠茶",850,15,"",0,{h:daily(mins(11),mins(27)),label:"11:00–03:00"}),
+ sim("義大利麵小館","奶油雞肉義大利麵",230,4.7,24,"hot","noodle","紅茶",1100,20,"",0,{h:daily(mins(11),mins(22)),label:"11:00–22:00"}),
+ sim("早午餐研究所","起司蛋餅套餐",120,4.6,14,"room","other","紅茶",600,0,"",0,{h:daily(mins(7),mins(15)),label:"07:00–15:00"}),
+ sim("韓式拌飯屋","辣炒雞拌飯",210,4.7,23,"hot","rice","冬瓜茶",1000,20,"滿200折20",20,{h:daily(mins(11),mins(23,30)),label:"11:00–23:30"}),
+ sim("手搖飲料站","珍珠奶茶",65,4.8,12,"cold","other","珍珠奶茶",400,0,"",0,{h:daily(mins(10),mins(26)),label:"10:00–02:00"},true) /* 純飲料店，不能當一餐 */
 ];
 var SWEETNESS_ORDER=["no_sugar","light","half","less","normal"];
 var SWEETNESS_LABEL={no_sugar:"無糖",light:"微糖",half:"半糖",less:"少糖",normal:"全糖"};
@@ -443,7 +450,8 @@ function catalog(){return state&&state.mode==="sim"?SIM_CATALOG:REAL_CATALOG;}
 function platformLabel(){return state.platform==="foodpanda"?"Foodpanda":"Uber Eats";}
 function recommend(constraints,prefs,excludeIds,when,catalogOverride){
   var applied=Object.assign({},constraints),relaxed=[];
-  var pool=(catalogOverride||catalog()).filter(function(i){return excludeIds.indexOf(i.id)<0;});
+  var source=catalogOverride||catalog();
+  var pool=source.filter(function(i){return excludeIds.indexOf(i.id)<0;});
   /* 飲料不能當一餐：正餐/低預算/換一個/其他選擇都排除純飲料，明說想喝才推薦 */
   if(constraints.wantDrink){
     var drinkPool=pool.filter(isDrinkOnly);
@@ -485,7 +493,7 @@ function recommend(constraints,prefs,excludeIds,when,catalogOverride){
       if(applied.sort==="cheap"&&a.total!==b.total)return a.total-b.total;
       if(applied.sort==="fast"&&a.etaMinutes!==b.etaMinutes)return a.etaMinutes-b.etaMinutes;
       return b.score-a.score||String(a.id).localeCompare(String(b.id));
-    }).slice(0,5);
+    }).slice(0,source===SIM_CATALOG?3:5); /* 模擬模式只顯示三家：推薦 1 家＋其他選擇最多 2 家 */
   return{candidates:candidates,relaxed:relaxed,totalMatched:matched.length,allExcluded:allExcluded,askTemp:askTemp,closedCount:closedCount,allClosed:openPool.length===0};
 }
 
@@ -1141,9 +1149,10 @@ function chatHtml(){
     var top=state.pending.candidates[0];
     h+='<div style="margin-top:1.25rem"><h3 class="black" style="margin:0">飯糰推薦</h3>';
     h+='<ul class="plain">'+candidateHtml(top,0)+"</ul>";
-    if(state.pending.candidates.length>1){
-      h+='<details class="plain" open><summary>其他選擇（'+(state.pending.candidates.length-1)+' 家）</summary><ul class="plain">'+
-        state.pending.candidates.slice(1).map(function(c,i){return candidateHtml(c,i+1);}).join("")+"</ul></details>";
+    var shownOthers=state.pending.candidates.slice(1,state.mode==="sim"?3:undefined);
+    if(shownOthers.length){
+      h+='<details class="plain" open><summary>其他選擇（'+shownOthers.length+' 家）</summary><ul class="plain">'+
+        shownOthers.map(function(c,i){return candidateHtml(c,i+1);}).join("")+"</ul></details>";
     }
     if(state.pending.constraints&&state.pending.constraints.budget!=null&&state.pending.constraints.budget<=100){
       h+='<div class="chips"><button type="button" class="chip" data-action="chip" data-text="放寬預算">放寬預算</button>'+
@@ -1351,7 +1360,16 @@ function runVerification(){
   var rDrink=recommend({budget:null,maxMinutes:null,temp:null,type:null,keyword:"珍珠奶茶",excludeKeywords:[],wantDrink:true},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   add("飲料不能當一餐",rLow.candidates.every(function(c){return !isDrinkOnly(c);})&&rDrink.candidates.every(function(c){return isDrinkOnly(c)&&isOpen(c,new Date(2026,11,17,12,0))===true;}),"低預算正餐排除純飲料店；想喝珍奶也只推有營業的 "+(rDrink.candidates[0]?rDrink.candidates[0].shop:"無"));
   var rSim=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0),SIM_CATALOG);
-  add("模式切換",SIM_CATALOG.length&&SIM_CATALOG.every(function(c){return !c.real;})&&rSim.candidates.length&&rSim.candidates.every(function(c){return !c.real;})&&REAL_CATALOG.every(function(c){return c.real;})&&r4.candidates.every(function(c){return c.real&&isOpen(c,night)===true;}),"模擬模式用模擬店家，真實平台用真實店名；Foodpanda 未查證會提示改用 Uber Eats");
+  var simLate=new Date(2026,11,18,0,30),simDeep=new Date(2026,11,18,3,30);
+  var simOpenLate=SIM_CATALOG.filter(function(c){return !isDrinkOnly(c)&&isOpen(c,simLate)===true;});
+  var simOpenDeep=SIM_CATALOG.filter(function(c){return !isDrinkOnly(c)&&isOpen(c,simDeep)===true;});
+  var simSeen=[],simExcluded=[],simSwapOk=true;
+  for(var sw=0;sw<6;sw++){
+    var rSwap=recommend(emptyConstraints(),prefs,simExcluded,simLate,SIM_CATALOG);
+    if(!rSwap.candidates.length||simSeen.indexOf(rSwap.candidates[0].id)>=0||isDrinkOnly(rSwap.candidates[0])){simSwapOk=false;break;}
+    simSeen.push(rSwap.candidates[0].id);simExcluded.push(rSwap.candidates[0].id);
+  }
+  add("模式切換",SIM_CATALOG.length>=12&&SIM_CATALOG.length<=15&&SIM_CATALOG.every(function(c){return !c.real;})&&rSim.candidates.length===3&&rSim.candidates.every(function(c){return !c.real&&!isDrinkOnly(c);})&&simOpenLate.length>=6&&simOpenDeep.length>=4&&simSwapOk&&REAL_CATALOG.every(function(c){return c.real;})&&r4.candidates.every(function(c){return c.real&&isOpen(c,night)===true;}),"模擬店家池 "+SIM_CATALOG.length+" 家夠換，畫面只顯示三家（推薦 1＋其他選擇 2）；深夜 00:30 有 "+simOpenLate.length+" 家、03:30 有 "+simOpenDeep.length+" 家正餐營業中，可連續換 6 家不重複；真實平台用真實店名");
   add("真實評分標示",REAL_CATALOG.every(function(c){return c.googleRating==null||typeof c.googleRating==="number";}),"平台評分用已知資料，Google 查不到就省略，不編造");
   add("對話：好呀閘門",true,"回好呀只開啟最後確認訂單，按確認訂單才下單");
   add("訂單：取餐前可取消",ORDER_STEPS.indexOf("READY")<ORDER_STEPS.indexOf("PICKED_UP"),"已送出到餐點完成都能取消，取餐後擋下");
