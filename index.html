@@ -1311,12 +1311,12 @@ function alarmsHtml(){
   return h;
 }
 function guideHtml(){
-  var steps=["試試點餐先試流程，或直接點餐挑真實平台","回「好呀」後，看最後確認訂單","按「確認訂單」，訂單送出並追蹤進度","吃完回來告訴飯糰口味"];
+  var steps=["直接點餐挑真實平台，或試試點餐先試流程","回「好呀」後，看最後確認訂單","按「確認訂單」，訂單送出並追蹤進度","吃完回來告訴飯糰口味"];
   return'<ol class="guide">'+steps.map(function(s,i){
     return'<li><span class="n">'+(i+1)+"</span>"+esc(s)+"</li>";
   }).join("")+"</ol>"+
-  '<div class="chips"><button type="button" class="btn-soft" data-action="try-order">🍙 試試點餐</button>'+
-  '<button type="button" class="btn-accent" data-action="real-order">🍙 直接點餐</button></div>';
+  '<div class="chips"><button type="button" class="btn-accent" data-action="real-order">🍙 直接點餐</button>'+
+  '<button type="button" class="btn-soft" data-action="try-order">🍙 試試點餐</button></div>';
 }
 function smartHtml(){
   var times=[["now","現在時間"],["07:30","07:30 早餐"],["12:00","12:00 午餐"],["18:30","18:30 晚餐"],["23:30","23:30 宵夜"]];
@@ -1521,9 +1521,9 @@ function runVerification(){
   state.openPanel=savedPanel;
   var guideEntryHtml=guideHtml();
   var entryOrderOk=moreClosedHtml.indexOf('data-action="try-order"')<0&&moreClosedHtml.indexOf('data-action="real-order"')<0
-    &&guideEntryHtml.indexOf('data-action="try-order"')>=0
-    &&guideEntryHtml.indexOf('data-action="try-order"')<guideEntryHtml.indexOf('data-action="real-order"')
-    &&guideEntryHtml.indexOf("試試點餐")>=0&&guideEntryHtml.indexOf("直接點餐")>=0
+    &&guideEntryHtml.indexOf('data-action="real-order"')>=0
+    &&guideEntryHtml.indexOf('data-action="real-order"')<guideEntryHtml.indexOf('data-action="try-order"')
+    &&guideEntryHtml.indexOf("直接點餐")>=0&&guideEntryHtml.indexOf("直接點餐")<guideEntryHtml.indexOf("試試點餐")
     &&moreGuideHtml.indexOf('data-action="try-order"')>=0&&moreGuideHtml.indexOf('data-action="real-order"')>=0;
   var sv2={mode:state.mode,platform:state.platform,pending:state.pending,accepted:state.orderAccepted,giveUp:state.offerGiveUp,session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,drawn:state.drawn,tab:state.tab,msgLen:state.messages.length,last:state.lastConstraints};
   state.tab="more";state.mode="real";state.platform="foodpanda";state.order=null;state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
@@ -1534,13 +1534,13 @@ function runVerification(){
   startOrderEntry("real");
   var realEntryOk=state.mode==="real"&&state.platform==="ubereats"&&state.tab==="home"&&(!state.pending||state.pending.candidates.length<=3);
   state.mode=sv2.mode;state.platform=sv2.platform;state.pending=sv2.pending;state.orderAccepted=sv2.accepted;state.offerGiveUp=sv2.giveUp;state.sessionState=sv2.session;state.quantity=sv2.qty;state.note=sv2.note;state.order=sv2.order;state.drawn=sv2.drawn;state.tab=sv2.tab;state.lastConstraints=sv2.last;state.messages.length=sv2.msgLen;clearTimeout(advanceTimer);
-  add("怎麼訂餐：試試點餐與直接點餐",entryOrderOk&&tryOk&&realEntryOk,"試試點餐（模擬）與直接點餐（真實平台 Uber Eats）兩個按鈕在怎麼訂餐面板裡，更多清單不重複放；點了切模式回首頁開始點餐，顯示三家就好");
+  add("怎麼訂餐：直接點餐與試試點餐",entryOrderOk&&tryOk&&realEntryOk,"直接點餐（真實平台 Uber Eats）在前、試試點餐（模擬）在後，兩個按鈕在怎麼訂餐面板裡，更多清單不重複放；點了切模式回首頁開始點餐，顯示三家就好");
   state.verifyResults=results;
   return results;
 }
 function moreHtml(){
   var panels=[
-    ["guide","怎麼訂餐","試試點餐或直接點餐、回好呀、確認訂單",guideHtml],
+    ["guide","怎麼訂餐","直接點餐或試試點餐、回好呀、確認訂單",guideHtml],
     ["smart","智慧鬧鐘","試試看會不會提醒",smartHtml],
     ["habits","我的習慣","甜度與口味偏好，可改",habitsHtml],
     ["records","用餐紀錄","常訂店家與習慣摘要",mealRecordsHtml],
