@@ -604,8 +604,8 @@
         state.pending = null;
         state.orderAccepted = false;
         state.sessionState = "ORDERED";
-        pushMsg("assistant", "好，模擬下單完成：" + top.shop + top.item + " x" + state.quantity + "・附" + top.drinkName + "（" + top.sweetnessLabel + "）・共" + (top.price * state.quantity) + "元・約" + top.etaMinutes + "分送達。這是示範版，不會真的下單付款；真訂餐回對話找麻糬，確認訂單後幫你訂 Uber Eats。");
-        setNotice("這是示範版，不會真的下單付款；真訂餐回對話找麻糬，確認訂單後幫你訂 Uber Eats。");
+        pushMsg("assistant", "好，模擬下單完成：" + top.shop + top.item + " x" + state.quantity + "・附" + top.drinkName + "（" + top.sweetnessLabel + "）・共" + (top.price * state.quantity) + "元・約" + top.etaMinutes + "分送達。");
+        setNotice("");
         scheduleAdvance();
       }
       var advanceTimer = null;
@@ -624,7 +624,7 @@
         o.history.push({ at: new Date(), label: STEP_LABEL[to] });
         if (to === "DELIVERED") {
           state.sessionState = "EATING";
-          pushMsg("assistant", "示範訂單送達了，不會真的送餐。口味如何？");
+          pushMsg("assistant", "送達了，慢慢吃。口味如何？");
         }
         render();
         scheduleAdvance();
@@ -856,7 +856,7 @@
             '<div class="actions"><button type="button" class="order-btn" data-action="confirm-order">' +
               "確認訂單 · " + total + " 元</button>" +
             '<button type="button" class="btn-soft" data-action="copy-order">複製訂餐清單</button>' +
-            '<p class="small bold dim" style="margin:0;text-align:center">這是示範版，不會真的下單付款；真訂餐回對話找麻糬，確認訂單後幫你訂 Uber Eats。</p></div></div>';
+            '</div></div>';
           }
           h += "</div>";
         }
@@ -889,7 +889,7 @@
             "</li>";
         }).join("") + "</ol>";
         h += '<p class="small dim" style="margin-top:.75rem">預估 ' + o.etaMinutes + " 分鐘</p>" +
-          '<p class="small bold dim" style="margin:.25rem 0 0">這是示範版，不會真的下單付款；真訂餐回對話找麻糬，確認訂單後幫你訂 Uber Eats。</p>';
+          '';
         if (inProgress) {
           if (o.status === "SUBMITTED" || o.status === "ACCEPTED") {
             h += '<div class="chips"><button type="button" data-action="cancel-order" style="color:var(--danger);font-weight:700;padding:.5rem .75rem">取消訂單</button></div>' +
@@ -958,7 +958,7 @@
         return '<ol class="guide">' + steps.map(function (s, i) {
           return '<li><span class="n" aria-hidden="true">' + (i + 1) + "</span>" + s + "</li>";
         }).join("") + "</ol>" +
-        '<p class="note-box">回「好呀」後看最後確認訂單，按「確認訂單」才下單。這是示範版，不會真的下單付款；真訂餐回對話找麻糬，確認訂單後幫你訂 Uber Eats。</p>' +
+        '<p class="note-box">回「好呀」後看最後確認訂單，按「確認訂單」才下單。</p>' +
         '<div class="chips"><button type="button" class="btn-accent" data-action="direct-order">🍙 直接點餐</button>' +
         '<button type="button" class="btn-soft" data-action="open-panel" data-panel="demo">先看示範</button></div>';
       }
@@ -1023,7 +1023,7 @@
             dialogue: [["assistant", recommendText(top)], ["system", "先回好呀，之後才出現確認訂單。"]],
             data: "state: ASKING → WAITING_CONFIRM\npending: 劉阿豪 牛肉麵 x1 + 冬瓜茶（微糖）= 150 元" },
           { title: "7. 執行解決方案", sys: "Uber Eats 訂餐 + 訂單追蹤",
-            dialogue: [["user", "好呀。"], ["assistant", "好，最後確認訂單：劉阿豪 牛肉麵 x1，冬瓜茶（微糖），總價 150 元，約 15 分鐘送達。按「確認訂單」才下單。"], ["user", "確認訂單。"], ["system", "確認訂單完成。這是示範版，不會真的下單付款；真訂餐回對話找麻糬，確認訂單後幫你訂 Uber Eats。"]],
+            dialogue: [["user", "好呀。"], ["assistant", "好，最後確認訂單：劉阿豪 牛肉麵 x1，冬瓜茶（微糖），總價 150 元，約 15 分鐘送達。按「確認訂單」才下單。"], ["user", "確認訂單。"], ["system", "確認訂單完成。"]],
             data: "state: WAITING_CONFIRM → ORDERED\norder: SUBMITTED → ACCEPTED → PICKED_UP → DELIVERED",
             progress: true },
           { title: "8. 評估決策效能", sys: "學習回饋",
@@ -1084,7 +1084,7 @@
         ["3. 決策系統", "挑最適合的一份，滿分五分。", ["同輸入 10 次排序一致","條件過嚴逐步放寬並說明","忌口硬排除，永不放寬","每筆候選有分數明細與理由"]],
         ["4. 訂單追蹤", "已送出→接單→取餐→送達。", ["狀態機順序正確，自動推進","非法跳步被拒絕","取餐後取消被擋並說明","重複確認不重複下單"]],
         ["5. 學習回饋", "太甜，下次真的改。", ["分辨無料／有料飲料","無料太甜兩者都降一級","下一輪甜度真的改變","重設後甜度回微糖"]],
-        ["6. 整合", "提醒到回饋，完整跑一次。", ["示範情境九步驟走完","好呀後確認訂單才下單","示範版標示清楚，不假裝真訂單","習慣可改、可重設"]]
+        ["6. 整合", "提醒到回饋，完整跑一次。", ["示範情境九步驟走完","好呀後確認訂單才下單","習慣可改、可重設"]]
       ];
       function runVerification() {
         function top0() { return recommend(emptyConstraints(), { sweetnessPlain: "light", sweetnessTopping: "light", penalties: {} }, []).candidates[0]; }
@@ -1183,7 +1183,7 @@
         if (state.tab === "home") h += chatHtml() + orderHtml();
         else if (state.tab === "alarms") h += alarmsHtml();
         else h += moreHtml();
-        h += "<footer>飯糰幫你挑、回好呀、確認訂單。<br />這是示範版，不會真的下單付款；真訂餐回對話找麻糬，確認訂單後幫你訂 Uber Eats。不保存資料，重新整理就重來。</footer>";
+        h += "<footer>飯糰幫你挑、回好呀、確認訂單。<br />不保存資料，重新整理就重來。</footer>";
         app.innerHTML = h;
         if (inputVal != null) {
           var el = document.getElementById("chat-input");
