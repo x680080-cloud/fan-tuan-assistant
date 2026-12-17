@@ -493,7 +493,7 @@ function recommend(constraints,prefs,excludeIds,when,catalogOverride){
       if(applied.sort==="cheap"&&a.total!==b.total)return a.total-b.total;
       if(applied.sort==="fast"&&a.etaMinutes!==b.etaMinutes)return a.etaMinutes-b.etaMinutes;
       return b.score-a.score||String(a.id).localeCompare(String(b.id));
-    }).slice(0,source===SIM_CATALOG?3:5); /* 模擬模式只顯示三家：推薦 1 家＋其他選擇最多 2 家 */
+    }).slice(0,3); /* 只顯示三家：推薦 1 家＋其他選擇最多 2 家 */
   return{candidates:candidates,relaxed:relaxed,totalMatched:matched.length,allExcluded:allExcluded,askTemp:askTemp,closedCount:closedCount,allClosed:openPool.length===0};
 }
 
@@ -1027,6 +1027,16 @@ function directOrder(drawnItem){
   doRecommend(emptyConstraints(),[],"好，我幫你挑。");
   render();scrollChat();
 }
+function startOrderEntry(nextMode){
+  /* 更多入口：試試點餐走模擬模式，直接點餐走真實平台（Uber Eats），都回首頁開始點餐 */
+  state.tab="home";
+  if(state.sessionState==="ORDERED"){
+    setNotice("訂單進行中，先等這單送達。");render();return;
+  }
+  switchMode(nextMode);
+  if(nextMode==="real")state.platform="ubereats";
+  directOrder();
+}
 
 /* ---------- 畫面 ---------- */
 function nextAlarm(){
@@ -1149,7 +1159,7 @@ function chatHtml(){
     var top=state.pending.candidates[0];
     h+='<div style="margin-top:1.25rem"><h3 class="black" style="margin:0">飯糰推薦</h3>';
     h+='<ul class="plain">'+candidateHtml(top,0)+"</ul>";
-    var shownOthers=state.pending.candidates.slice(1,state.mode==="sim"?3:undefined);
+    var shownOthers=state.pending.candidates.slice(1,3);
     if(shownOthers.length){
       h+='<details class="plain" open><summary>其他選擇（'+shownOthers.length+' 家）</summary><ul class="plain">'+
         shownOthers.map(function(c,i){return candidateHtml(c,i+1);}).join("")+"</ul></details>";
@@ -1441,6 +1451,21 @@ function runVerification(){
   simOk=simOk&&state.messages[state.messages.length-1].text==="（模擬）還沒到用餐時間，先不打擾你。到了我會提醒。"&&JSON.stringify(state.alarms)===alarmsBefore;
   state.tab=savedTab;state.simAsking=savedSimAsking;state.sessionState=savedSession;state.pending=savedPending;state.orderAccepted=savedAccepted;state.offerGiveUp=savedGiveUp;state.messages.length=savedMsgLen;
   add("智慧鬧鐘模擬跳對話",simOk,"模擬提醒切到首頁對話呈現，詢問狀態給可點快捷，不改鬧鐘設定");
+  var moreEntryHtml=moreHtml();
+  var entryOrderOk=moreEntryHtml.indexOf('data-action="try-order"')>=0
+    &&moreEntryHtml.indexOf('data-action="try-order"')<moreEntryHtml.indexOf('data-action="real-order"')
+    &&moreEntryHtml.indexOf('data-action="real-order"')<moreEntryHtml.indexOf("怎麼訂餐")
+    &&moreEntryHtml.indexOf("試試點餐")>=0&&moreEntryHtml.indexOf("直接點餐")>=0;
+  var sv2={mode:state.mode,platform:state.platform,pending:state.pending,accepted:state.orderAccepted,giveUp:state.offerGiveUp,session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,drawn:state.drawn,tab:state.tab,msgLen:state.messages.length,last:state.lastConstraints};
+  state.tab="more";state.mode="real";state.platform="foodpanda";state.order=null;state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
+  startOrderEntry("sim");
+  var tryOk=state.mode==="sim"&&state.tab==="home"&&(!state.pending||state.pending.candidates.length<=3)
+    &&state.messages.slice(sv2.msgLen).some(function(m){return m.role==="user"&&m.text==="直接點餐，幫我挑一餐";});
+  state.tab="more";state.sessionState="IDLE";state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;
+  startOrderEntry("real");
+  var realEntryOk=state.mode==="real"&&state.platform==="ubereats"&&state.tab==="home"&&(!state.pending||state.pending.candidates.length<=3);
+  state.mode=sv2.mode;state.platform=sv2.platform;state.pending=sv2.pending;state.orderAccepted=sv2.accepted;state.offerGiveUp=sv2.giveUp;state.sessionState=sv2.session;state.quantity=sv2.qty;state.note=sv2.note;state.order=sv2.order;state.drawn=sv2.drawn;state.tab=sv2.tab;state.lastConstraints=sv2.last;state.messages.length=sv2.msgLen;clearTimeout(advanceTimer);
+  add("更多：試試點餐與直接點餐",entryOrderOk&&tryOk&&realEntryOk,"更多最前面有試試點餐（模擬）與直接點餐（真實平台 Uber Eats），點了切模式回首頁開始點餐，顯示三家就好");
   state.verifyResults=results;
   return results;
 }
@@ -1453,7 +1478,12 @@ function moreHtml(){
     ["demo","示範情境","九步驟迴圈，第9步回第1步",demoHtml],
     ["verify","驗證清單","一鍵檢查，逐項確認",verifyHtml]
   ];
-  return'<section class="block"><div class="section-head"><h2>更多</h2></div>'+panels.map(function(p){
+  var entries=
+    '<div class="panel"><button type="button" class="head" data-action="try-order">'+
+      '<span class="grow"><span class="t">🍙 試試點餐</span><span class="d">模擬模式，先試流程</span></span><span>›</span></button></div>'+
+    '<div class="panel"><button type="button" class="head" data-action="real-order">'+
+      '<span class="grow"><span class="t">🍙 直接點餐</span><span class="d">真實平台 · Uber Eats</span></span><span>›</span></button></div>';
+  return'<section class="block"><div class="section-head"><h2>更多</h2></div>'+entries+panels.map(function(p){
     var open=state.openPanel===p[0];
     return'<div class="panel"><button type="button" class="head" data-action="panel" data-panel="'+p[0]+'" aria-expanded="'+open+'">'+
       '<span class="grow"><span class="t">'+p[1]+'</span><span class="d">'+p[2]+'</span></span><span>'+(open?"⌃":"⌄")+"</span></button>"+
@@ -1513,6 +1543,8 @@ document.addEventListener("click",function(e){
     else{playNoticeSound();setNotice("這是訊息通知聲。");render();}
   }
   else if(action==="direct-order")directOrder();
+  else if(action==="try-order")startOrderEntry("sim");
+  else if(action==="real-order")startOrderEntry("real");
   else if(action==="chip")handleUserText(btn.getAttribute("data-text"));
   else if(action==="choose"){
     var id=btn.getAttribute("data-id");
