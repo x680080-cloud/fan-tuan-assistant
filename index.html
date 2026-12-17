@@ -1760,7 +1760,7 @@ function runVerification(){
   var okNoticeHtml=alarmsHtml();
   soundNoticeOk=soundNoticeOk&&okNoticeHtml.indexOf("訊息通知聲關了。")>=0&&okNoticeHtml.indexOf('class="notice pop-in"')>=0&&okNoticeHtml.indexOf("notice warn")<0&&heroHtml().indexOf("訊息通知聲關了。")<0;
   state.tab=svNotice.tab;state.notice=svNotice.notice;state.noticeKind=svNotice.noticeKind;state.soundOn=svNotice.soundOn;
-  add("鬧鐘：通知聲試聽提示",soundNoticeOk,"通知聲關閉時在鬧鐘分頁點試聽，提示「先開啟通知聲，再試聽。」紅色字體、無橢圓框，顯示在通知聲膠囊下方且只出現一次，不直接打開；一般提示綠色字體、無橢圓框");
+  add("鬧鐘：通知聲試聽提示",soundNoticeOk,"通知聲關閉時在鬧鐘分頁點試聽，提示「先開啟通知聲，再試聽。」紅色字體、無橢圓框，顯示在通知聲膠囊下方且只出現一次，不直接打開；一般提示綠色字體、無橢圓框；開關切換只顯示提示不響，試聽與提醒/新訊息才響");
   state.verifyResults=results;
   return results;
 }
@@ -1828,7 +1828,7 @@ document.addEventListener("click",function(e){
   else if(action==="toggle-sound"){
     state.soundOn=!state.soundOn;
     setNotice(state.soundOn?"訊息通知聲開了。":"訊息通知聲關了。");
-    render();if(state.soundOn)playNoticeSound();
+    render();
   }
   else if(action==="test-sound"){
     if(!state.soundOn){setNotice("先開啟通知聲，再試聽。","warn");render();}
