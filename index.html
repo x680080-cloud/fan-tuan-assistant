@@ -610,14 +610,28 @@ var DAY_LABEL=["日","一","二","三","四","五","六"];
 var STATE_LABEL={IDLE:"待命",ASKING:"詢問中",WAITING_CONFIRM:"等待確認",ORDERED:"訂單進行中",EATING:"用餐中",FEEDBACK:"口味回饋"};
 var ORDER_STEPS=["SUBMITTED","ACCEPTED","PREPARING","READY","PICKED_UP","DELIVERED"];
 var STEP_LABEL={SUBMITTED:"已送出",ACCEPTED:"商家接單",PREPARING:"製作中",READY:"餐點完成",PICKED_UP:"外送員取餐",DELIVERED:"已送達",CANCELLED:"已取消"};
-var STEP_MSG={
-  SUBMITTED:"訂單已經送出囉，現在等待店家確認。",
-  ACCEPTED:"店家已經接單，正在準備你的餐點。",
-  PREPARING:"餐點正在製作中，再稍等一下。",
-  READY:"餐點已經準備好了，正在等待取餐。",
-  PICKED_UP:"外送員已經取餐，正在送往你的位置。餐點正在配送中，記得留意一下。",
-  DELIVERED:"餐點送達囉！記得趁熱吃。吃完記得跟我說一聲喔，我想知道今天的餐點合不合你的胃口。"
-};
+/* 每個進度階段依該單 ETA 遞減顯示預計還要幾分鐘送達（ETA 12：12→10→8→5→3→已送達） */
+var STEP_ETA_FACTOR={SUBMITTED:1,ACCEPTED:5/6,PREPARING:2/3,READY:5/12,PICKED_UP:1/4,DELIVERED:0};
+function remainingMinutes(etaMinutes,status){
+  var eta=Math.max(1,Math.round(etaMinutes||15));
+  if(status==="DELIVERED")return 0;
+  var idx=ORDER_STEPS.indexOf(status);
+  var left=Math.round(eta*(STEP_ETA_FACTOR[status]!=null?STEP_ETA_FACTOR[status]:1));
+  if(idx>0)left=Math.min(left,eta-idx);
+  return Math.max(1,left);
+}
+function stepMessage(status,etaMinutes){
+  var left=remainingMinutes(etaMinutes,status);
+  switch(status){
+    case "SUBMITTED":return "訂單已經送出囉，現在等待店家確認，約 "+left+" 分鐘送達。";
+    case "ACCEPTED":return "店家已經接單，正在準備你的餐點，約 "+left+" 分鐘送達。";
+    case "PREPARING":return "餐點正在製作中，再稍等一下，約 "+left+" 分鐘送達。";
+    case "READY":return "餐點已經準備好了，正在等待取餐，約 "+left+" 分鐘送達。";
+    case "PICKED_UP":return "外送員已經取餐，正在送往你的位置，約 "+left+" 分鐘送達。餐點正在配送中，記得留意一下。";
+    case "DELIVERED":return "餐點送達囉！記得趁熱吃。吃完記得跟我說一聲喔，我想知道今天的餐點合不合你的胃口。";
+    default:return "訂單更新："+(STEP_LABEL[status]||status)+"，約 "+left+" 分鐘送達。";
+  }
+}
 var SIM_STAGE_MS=5000;
 function defaultAlarms(){return[
   {id:1,label:"早餐",mealType:"breakfast",time:"07:30",lead:0,enabled:true},
@@ -718,7 +732,7 @@ function acceptRecommendation(){
   if(!state.pending||!state.pending.candidates.length||state.orderAccepted)return;
   state.orderAccepted=true;state.offerGiveUp=false;
   var top=state.pending.candidates[0],total=totalOf(top,state.quantity);
-  pushMsg("assistant","好，最後確認訂單："+top.shop+" "+top.item+" x"+state.quantity+"，"+accompanimentLabel(top)+"，總價 "+total+" 元"+(top.real?"（參考價，以平台為準）":"")+" "+
+  pushMsg("assistant","好，最後確認訂單："+top.shop+" "+top.item+" x"+state.quantity+"，"+accompanimentLabel(top)+"，總價 "+total+" 元"+(top.real?"（參考價，以平台為準）":"")+
     "，約 "+top.etaMinutes+" 分鐘送達。按「確認訂單」才下單。");
 }
 function placeOrder(){
@@ -744,10 +758,10 @@ function placeOrder(){
   state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="ORDERED";setNotice("");
   if(isReal){
     pushMsg("assistant","好，訂單送出了："+state.order.platformLabel+"｜"+
-      top.shop+" "+top.item+" x"+state.quantity+"，總價約 "+state.order.price+" 元（以平台為準）。現在等待店家確認。");
+      top.shop+" "+top.item+" x"+state.quantity+"，總價約 "+state.order.price+" 元（以平台為準）。現在等待店家確認，約 "+remainingMinutes(state.order.etaMinutes,"SUBMITTED")+" 分鐘送達。");
   }else{
     pushMsg("assistant","好，訂單內容整理好了：模擬模式｜"+
-      top.shop+" "+top.item+" x"+state.quantity+"，總價 "+state.order.price+" 元。"+STEP_MSG.SUBMITTED);
+      top.shop+" "+top.item+" x"+state.quantity+"，總價 "+state.order.price+" 元。"+stepMessage("SUBMITTED",state.order.etaMinutes));
   }
   scheduleAdvance();
 }
@@ -774,7 +788,7 @@ function advanceOrder(to){
   if(nxt!==cur+1)return; /* 非法跳步擋下 */
   o.status=to;o.history.push({at:new Date(),label:STEP_LABEL[to]});
   if(to==="DELIVERED"){state.sessionState="EATING";setNotice("");}
-  pushMsg("assistant",STEP_MSG[to]||("訂單更新："+STEP_LABEL[to]+"。"));
+  pushMsg("assistant",stepMessage(to,o.etaMinutes));
   render();scheduleAdvance();
 }
 function cancelOrder(){
@@ -1263,7 +1277,7 @@ function orderHtml(){
         (i<ORDER_STEPS.length-1?'<div class="step-line'+(i<cur?" done":"")+'"></div>':"")+"</li>";
     }).join("")+"</ol>";
   }
-  h+='<p class="small dim" style="margin-top:.75rem">預估 '+o.etaMinutes+" 分鐘</p>";
+  h+='<p class="small dim" style="margin-top:.75rem">'+(o.status==="DELIVERED"?"已送達":o.status==="CANCELLED"?"訂單已取消":"預計約 "+remainingMinutes(o.etaMinutes,o.status)+" 分鐘送達")+"</p>";
   if(inProgress&&o.status!=="PICKED_UP"){
     h+='<div class="chips"><button type="button" class="chip" data-action="cancel-order" style="color:var(--danger);font-weight:900">取消訂單</button></div>'+
        '<p class="small dim">外送員取餐前都能取消</p>';
@@ -1363,7 +1377,7 @@ var DEMO=[
  ["4. 發展解決方案","決策系統",[["system","幫你找到幾個選擇，這幾間都符合你剛剛的需求。"]]],
  ["5. 分析解決方案","決策系統",[["system","每家都算分，其他選擇也可以點「選這家」。"]]],
  ["6. 選擇解決方案","對話介面",[["assistant","推薦劉阿豪的牛肉麵的紅燒牛肉麵，160 元，附冬瓜茶（微糖）。"],["user","好呀。"],["assistant","好，最後確認訂單：劉阿豪的牛肉麵 紅燒牛肉麵 x1，附冬瓜茶（微糖），總價 160 元，約 15 分鐘送達。按「確認訂單」才下單。"]]],
- ["7. 執行解決方案","訂單追蹤",[["user","確認訂單。"],["assistant","訂單已經送出囉，現在等待店家確認。"],["assistant","店家已經接單，正在準備你的餐點。"],["assistant","外送員已經取餐，正在送往你的位置。"],["assistant","餐點送達囉！記得趁熱吃。"]]],
+ ["7. 執行解決方案","訂單追蹤",[["user","確認訂單。"],["assistant","訂單已經送出囉，現在等待店家確認，約 15 分鐘送達。"],["assistant","店家已經接單，正在準備你的餐點，約 13 分鐘送達。"],["assistant","外送員已經取餐，正在送往你的位置，約 4 分鐘送達。"],["assistant","餐點送達囉！記得趁熱吃。"]]],
  ["8. 評估決策效能","學習回饋",[["user","冬瓜茶太甜了。"],["assistant","收到，太甜我記住了。無料飲料已為您調成無糖，下次會注意。餐點吃完了嗎？"],["user","吃完了。"],["assistant","吃飽就好，我幫你記下來了。餐點口味如何？好吃、普通，還是不好吃？"],["user","好吃。"],["assistant","太好了！看來今天選得不錯。"]]],
  ["9. 再回到確認問題","學習回饋",[["system","甜度偏好已更新，下一餐提醒時會用新的偏好推薦。"]]]
 ];
@@ -1411,6 +1425,8 @@ function verifyHtml(){
 function runVerification(){
   var results=[];
   function add(name,pass,detail){results.push({name:name,pass:!!pass,detail:detail});}
+  function etaOf(text){var m=/約 (\d+) 分鐘送達/.exec(text||"");return m?Number(m[1]):null;}
+  function lastMsg(){return state.messages[state.messages.length-1].text;}
   var prefs={sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}};
   var r1=recommend({budget:150,maxMinutes:null,temp:null,type:"rice",keyword:null,excludeKeywords:["牛"]},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   add("決策：忌口與預算",r1.candidates.length&&r1.candidates.every(function(c){return c.total<=150&&(c.shop+c.item).indexOf("牛")<0;}),"150 元以內含外送費、不含牛肉，推薦 "+(r1.candidates[0]?r1.candidates[0].shop:"無"));
@@ -1462,7 +1478,10 @@ function runVerification(){
   var simTop=scoreItem(SIM_CATALOG[0],prefs);simTop.hours={h:"24",label:"24 小時營業"};
   state.pending={candidates:[simTop],constraints:emptyConstraints(),excludedIds:[]};state.orderAccepted=true;state.sessionState="WAITING_CONFIRM";
   placeOrder();
-  var simOrderOk=!!state.order&&state.order.status==="SUBMITTED"&&state.sessionState==="ORDERED";
+  var simOrderOk=!!state.order&&state.order.status==="SUBMITTED"&&state.sessionState==="ORDERED"
+    &&etaOf(lastMsg())===15&&orderHtml().indexOf("預計約 15 分鐘送達")>=0
+    &&ORDER_STEPS.map(function(s){return remainingMinutes(12,s);}).join(",")==="12,10,8,5,3,0"
+    &&ORDER_STEPS.slice(0,5).every(function(s){return etaOf(stepMessage(s,12))===remainingMinutes(12,s);});
   cancelOrder();clearTimeout(advanceTimer);
   simOrderOk=simOrderOk&&state.order.status==="CANCELLED";
   switchMode("real");
@@ -1472,26 +1491,31 @@ function runVerification(){
   placeOrder();
   var realMsg=state.messages[state.messages.length-1].text,realHtml=orderHtml();
   var realFlowOk=!!state.order&&state.order.mode==="real"&&state.order.platformLabel==="Uber Eats"&&state.order.status==="SUBMITTED"&&state.sessionState==="ORDERED"
-    &&realMsg.indexOf("訂單送出了")>=0
-    &&realHtml.indexOf("已送出")>=0&&realHtml.indexOf("取消訂單")>=0&&realHtml.indexOf("外送員取餐前都能取消")>=0;
-  advanceOrder("ACCEPTED");advanceOrder("PREPARING");advanceOrder("READY");
-  realFlowOk=realFlowOk&&state.order.status==="READY"&&chipsForState().indexOf("取消訂單")>=0;
+    &&realMsg.indexOf("訂單送出了")>=0&&etaOf(realMsg)===20
+    &&realHtml.indexOf("已送出")>=0&&realHtml.indexOf("預計約 20 分鐘送達")>=0&&realHtml.indexOf("取消訂單")>=0&&realHtml.indexOf("外送員取餐前都能取消")>=0;
+  advanceOrder("ACCEPTED");var etaAccepted=etaOf(lastMsg());
+  advanceOrder("PREPARING");var etaPreparing=etaOf(lastMsg());
+  advanceOrder("READY");var etaReady=etaOf(lastMsg());
+  realFlowOk=realFlowOk&&state.order.status==="READY"&&chipsForState().indexOf("取消訂單")>=0
+    &&etaAccepted===17&&etaPreparing===13&&etaReady===8&&orderHtml().indexOf("預計約 8 分鐘送達")>=0;
   cancelOrder();clearTimeout(advanceTimer);
   realFlowOk=realFlowOk&&state.order.status==="CANCELLED";
   /* 再一單跑到取餐後不可取消、送達進回饋 */
   state.order=null;state.pending={candidates:[sukiyaScored],constraints:emptyConstraints(),excludedIds:[]};state.orderAccepted=true;state.sessionState="WAITING_CONFIRM";
   placeOrder();
   advanceOrder("ACCEPTED");advanceOrder("PREPARING");advanceOrder("READY");advanceOrder("PICKED_UP");
-  var pickedHtml=orderHtml();
+  var pickedHtml=orderHtml(),etaPicked=etaOf(lastMsg());
   cancelOrder();
   realFlowOk=realFlowOk&&state.order.status==="PICKED_UP"&&chipsForState().indexOf("取消訂單")<0
+    &&etaPicked===5&&pickedHtml.indexOf("預計約 5 分鐘送達")>=0
     &&pickedHtml.indexOf("外送員已取餐，不能取消訂單")>=0;
   advanceOrder("DELIVERED");clearTimeout(advanceTimer);
-  realFlowOk=realFlowOk&&state.order.status==="DELIVERED"&&state.sessionState==="EATING"&&chipsForState().indexOf("吃完了")>=0;
+  realFlowOk=realFlowOk&&state.order.status==="DELIVERED"&&state.sessionState==="EATING"&&chipsForState().indexOf("吃完了")>=0
+    &&lastMsg().indexOf("餐點送達囉")>=0&&orderHtml().indexOf("預計約")<0;
   switchMode("sim");
   modeClearOk=modeClearOk&&state.mode==="sim"&&!state.pending;
   state.mode=sv.mode;state.platform=sv.platform;state.pending=sv.pending;state.orderAccepted=sv.accepted;state.offerGiveUp=sv.giveUp;state.sessionState=sv.session;state.quantity=sv.qty;state.note=sv.note;state.order=sv.order;state.drawn=sv.drawn;state.orderSeq=sv.seq;state.tab=sv.tab;state.messages.length=sv.msgLen;clearTimeout(advanceTimer);
-  add("真實平台模擬完整流程",simOrderOk&&realFlowOk&&modeClearOk,"真實平台確認後模擬送出→接單→製作→完成→取餐→送達→回饋，取餐前可取消、取餐後不可取消；模擬模式維持模擬追蹤；切換模式清推薦");
+  add("真實平台模擬完整流程",simOrderOk&&realFlowOk&&modeClearOk,"真實平台確認後模擬送出→接單→製作→完成→取餐→送達→回饋，每階段訊息與追蹤區都顯示預計幾分鐘送達並遞減（ETA 12：12→10→8→5→3→已送達），取餐前可取消、取餐後不可取消；模擬模式維持模擬追蹤；切換模式清推薦");
   var cAcc=mergeConstraints(extractConstraints("想吃辣的，200元以內"),extractConstraints("不要飲料"));
   add("對話：條件累積",cAcc.spicy===true&&cAcc.budget===200&&cAcc.noDrink,"辣、預算、不要飲料不遺失");
   var savedPending=state.pending,savedAccepted=state.orderAccepted,savedGiveUp=state.offerGiveUp,savedSession=state.sessionState,savedQty=state.quantity,savedNote=state.note,savedMsgLen=state.messages.length;
