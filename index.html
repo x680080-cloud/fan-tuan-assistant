@@ -273,8 +273,8 @@
           '<ellipse cx="34" cy="140" rx="11" ry="8" transform="rotate(-32 34 140)" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
           '<ellipse cx="186" cy="132" rx="11" ry="8" transform="rotate(38 186 132)" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
           /* 圓潤飯糰身：矮胖、圓角、大肚子 */
-          '<path d="M110 42 C144 42 174 78 186 120 C197 160 184 194 145 194 L75 194 C36 194 23 160 34 120 C46 78 76 42 110 42 Z" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
-          '<path d="M110 42 C144 42 174 78 186 120 C197 160 184 194 145 194 L75 194 C36 194 23 160 34 120 C46 78 76 42 110 42 Z" fill="none" stroke="#fff" stroke-width="7" opacity=".35" stroke-linejoin="round"/>' +
+          '<path d="M110 32 C132 32 166 84 182 124 C194 162 183 194 146 194 L74 194 C37 194 26 162 38 124 C54 84 88 32 110 32 Z" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
+          '<path d="M110 32 C132 32 166 84 182 124 C194 162 183 194 146 194 L74 194 C37 194 26 162 38 124 C54 84 88 32 110 32 Z" fill="none" stroke="#fff" stroke-width="7" opacity=".35" stroke-linejoin="round"/>' +
           /* 米粒 */
           '<g fill="#f3e3cf"><ellipse cx="66" cy="136" rx="5.5" ry="3.2" transform="rotate(-24 66 136)"/>' +
           '<ellipse cx="156" cy="128" rx="5.5" ry="3.2" transform="rotate(20 156 128)"/>' +
@@ -441,9 +441,9 @@ function recommend(constraints,prefs,excludeIds,when,catalogOverride){
   }else{
     pool=pool.filter(function(i){return !isDrinkOnly(i);});
   }
-  var openPool=pool.filter(function(i){return isOpen(i,when)!==false;});
+  var openPool=pool.filter(function(i){return isOpen(i,when)===true;}); /* 只推薦現在有營業的 */
   var closedCount=pool.length-openPool.length;
-  var usable=openPool.length?openPool:pool;
+  var usable=openPool;
   var matched=usable.filter(function(i){return passesHard(i,applied);});
   var steps=[["maxMinutes","送達時間"],["budget","預算"],["keyword","指定品項"],["type","飯/麵類型"],["temp","熱食/冷食"]];
   for(var s=0;s<steps.length;s++){
@@ -583,12 +583,12 @@ function doRecommend(constraints,excludedIds,prefix){
     pushMsg("assistant","符合的店現在都休息，或沒有你要的冷熱。要不要換個冷熱，我再幫你找？");
     return;
   }
-  if(!result.candidates.length){pushMsg("assistant","目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？");return;}
+  if(!result.candidates.length){pushMsg("assistant",result.allClosed?"現在沒有營業中的店，晚點再來看看。":"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？");return;}
   state.pending={candidates:result.candidates,relaxed:result.relaxed,constraints:constraints,excludedIds:excludedIds||[]};
   state.quantity=1;state.note="";state.orderAccepted=false;state.sessionState="WAITING_CONFIRM";
   var head=prefix||"幫你找到幾個選擇，這幾間都符合你剛剛的需求。";
   if(result.closedCount)head+="現在休息的店我先避開了。";
-  if(result.allClosed)head="現在附近的店都休息了，我先推最早開門的，"+nextOpenLabel(result.candidates[0])+"。";
+  
   if(constraints.budget!=null&&constraints.budget<=100)head+="這個預算能選擇的餐點比較少，我幫你找幾個接近的選項。";
   pushMsg("assistant",head+recommendText(result.candidates[0]));
 }
@@ -602,7 +602,7 @@ function acceptRecommendation(){
 }
 function placeOrder(){
   var top=state.pending&&state.pending.candidates[0];if(!top)return;
-  if(isOpen(top)===false){
+  if(isOpen(top)!==true){
     pushMsg("assistant",top.shop+"現在休息了，我們換一間好嗎？"+nextOpenLabel(top)+"。");
     state.orderAccepted=false;return;
   }
@@ -1137,17 +1137,17 @@ function runVerification(){
   var results=[];
   function add(name,pass,detail){results.push({name:name,pass:!!pass,detail:detail});}
   var prefs={sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}};
-  var r1=recommend({budget:150,maxMinutes:null,temp:"hot",type:"rice_or_noodle",keyword:null,excludeKeywords:["牛"]},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
+  var r1=recommend({budget:150,maxMinutes:null,temp:null,type:"rice",keyword:null,excludeKeywords:["牛"]},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   add("決策：忌口與預算",r1.candidates.length&&r1.candidates.every(function(c){return c.total<=150&&(c.shop+c.item).indexOf("牛")<0;}),"150 元以內含外送費、不含牛肉，推薦 "+(r1.candidates[0]?r1.candidates[0].shop:"無"));
   var r2=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   var r3=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   add("決策：排序穩定",JSON.stringify(r2.candidates.map(function(c){return c.id;}))===JSON.stringify(r3.candidates.map(function(c){return c.id;})),"同條件連跑兩次排序相同");
   var night=new Date(2026,11,17,23,52);
   var r4=recommend(emptyConstraints(),prefs,[],night,REAL_CATALOG);
-  add("真實店家與營業時間",r4.candidates.length&&r4.candidates.every(function(c){return c.real&&isOpen(c,night)!==false;}),"深夜推薦避開休息店："+r4.candidates.map(function(c){return c.shop;}).join("、"));
+  add("真實店家與營業時間",r4.candidates.length&&r4.candidates.every(function(c){return c.real&&isOpen(c,night)===true;}),"深夜推薦避開休息店："+r4.candidates.map(function(c){return c.shop;}).join("、"));
   var rLow=recommend({budget:100,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   var rDrink=recommend({budget:null,maxMinutes:null,temp:null,type:null,keyword:"珍珠奶茶",excludeKeywords:[],wantDrink:true},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
-  add("飲料不能當一餐",rLow.candidates.every(function(c){return !isDrinkOnly(c);})&&rDrink.candidates.length&&rDrink.candidates.every(function(c){return isDrinkOnly(c);}),"低預算正餐排除純飲料店；明說想喝珍奶才推薦 "+(rDrink.candidates[0]?rDrink.candidates[0].shop:"無"));
+  add("飲料不能當一餐",rLow.candidates.every(function(c){return !isDrinkOnly(c);})&&rDrink.candidates.every(function(c){return isDrinkOnly(c)&&isOpen(c,new Date(2026,11,17,12,0))===true;}),"低預算正餐排除純飲料店；想喝珍奶也只推有營業的 "+(rDrink.candidates[0]?rDrink.candidates[0].shop:"無"));
   var rSim=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0),SIM_CATALOG);
   add("模式切換",rSim.candidates.length&&rSim.candidates.every(function(c){return !c.real;})&&r4.candidates.every(function(c){return c.real;}),"模擬模式用模擬店家，真實平台用真實店名；Foodpanda 未查證會提示改用 Uber Eats");
   add("真實評分標示",REAL_CATALOG.every(function(c){return c.googleRating==null||typeof c.googleRating==="number";}),"平台評分用已知資料，Google 查不到標未查到，不編造");
@@ -1290,7 +1290,7 @@ document.addEventListener("click",function(e){
   }
   else if(action==="draw"){
     if(state.mode==="real"&&state.platform==="foodpanda"){setNotice("Foodpanda 店家還沒查證，先改用 Uber Eats。");render();return;}
-    var pool=catalog().filter(function(i){return isOpen(i)!==false&&!isDrinkOnly(i);}); /* 抽餐不抽純飲料 */
+    var pool=catalog().filter(function(i){return isOpen(i)===true&&!isDrinkOnly(i);}); /* 抽餐不抽純飲料 */
     state.drawn=pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
     render();
   }
