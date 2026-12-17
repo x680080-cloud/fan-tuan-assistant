@@ -1052,6 +1052,18 @@ function scrollChat(){
     if(el)el.scrollTop=el.scrollHeight;
   });
 }
+/* render 會重建對話框；先記住捲動位置，避免狀態更新時跳回最上面。
+   靠近底部（或本來沒有對話框）就跟隨最新訊息，往上看舊訊息則保留位置。 */
+function chatScrollPlan(el){
+  if(!el)return{follow:true,top:0};
+  var nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<=80;
+  return{follow:nearBottom,top:el.scrollTop};
+}
+function restoreChatScroll(plan){
+  var el=document.getElementById("chat-log");
+  if(!el||!plan)return;
+  el.scrollTop=plan.follow?el.scrollHeight:plan.top;
+}
 function simulateReminder(simTime,simLoc){
   var when=new Date();
   if(simTime&&simTime!=="now"){var parts=simTime.split(":");when.setHours(Number(parts[0]),Number(parts[1]),0,0);}
@@ -1559,6 +1571,10 @@ function runVerification(){
   var realEntryOk=state.mode==="real"&&state.platform==="ubereats"&&state.tab==="home"&&(!state.pending||state.pending.candidates.length<=3);
   state.mode=sv2.mode;state.platform=sv2.platform;state.pending=sv2.pending;state.orderAccepted=sv2.accepted;state.offerGiveUp=sv2.giveUp;state.sessionState=sv2.session;state.quantity=sv2.qty;state.note=sv2.note;state.order=sv2.order;state.drawn=sv2.drawn;state.tab=sv2.tab;state.lastConstraints=sv2.last;state.messages.length=sv2.msgLen;clearTimeout(advanceTimer);
   add("怎麼訂餐：直接點餐與試試點餐",entryOrderOk&&tryOk&&realEntryOk,"直接點餐（真實平台 Uber Eats）在前、試試點餐（模擬）在後，兩個按鈕在怎麼訂餐面板裡，更多清單不重複放；點了切模式回首頁開始點餐，顯示三家就好");
+  var planBottom=chatScrollPlan({scrollHeight:1000,scrollTop:700,clientHeight:300});
+  var planUp=chatScrollPlan({scrollHeight:1000,scrollTop:100,clientHeight:300});
+  var planNone=chatScrollPlan(null);
+  add("對話捲動不跳回上面",planBottom.follow&&!planUp.follow&&planUp.top===100&&planNone.follow,"狀態更新 render 後：靠近底部跟隨最新訊息捲到底，往上看舊訊息保留原位置，不重置到最上面");
   state.verifyResults=results;
   return results;
 }
@@ -1580,12 +1596,14 @@ function moreHtml(){
 }
 function render(){
   var app=document.getElementById("app");
+  var scrollPlan=chatScrollPlan(document.getElementById("chat-log"));
   var h=heroHtml()+tabsHtml();
   if(state.tab==="home")h+=chatHtml()+orderHtml();
   else if(state.tab==="alarms")h+=alarmsHtml();
   else h+=moreHtml();
 
   app.innerHTML=h;
+  restoreChatScroll(scrollPlan);
   var form=document.getElementById("chat-form");
   if(form)form.addEventListener("submit",function(e){
     e.preventDefault();
