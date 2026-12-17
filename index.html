@@ -639,7 +639,16 @@ function doRecommend(constraints,excludedIds,prefix){
     pushMsg("assistant","符合的店現在都休息，或沒有你要的冷熱。要不要換個冷熱，我再幫你找？");
     return;
   }
-  if(!result.candidates.length){pushMsg("assistant",result.allClosed?"現在沒有營業中的店，晚點再來看看。":"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？");return;}
+  if(!result.candidates.length){
+    if(state.pending&&state.pending.candidates.length){
+      var kept=state.pending.candidates[0];state.orderAccepted=false;
+      pushMsg("assistant","現在沒有其他營業中的店可以換了，先保留剛剛的推薦："+kept.shop+"的"+kept.item+"。要這家回「好呀」，不要就晚點再來看看。");
+    }else{
+      state.pending=null;state.orderAccepted=false;state.sessionState="IDLE";
+      pushMsg("assistant",result.allClosed?"現在沒有營業中的店，晚點再來看看。":"目前沒有完全符合的餐點，要不要稍微放寬價格或距離呢？");
+    }
+    return;
+  }
   state.pending={candidates:result.candidates,relaxed:result.relaxed,constraints:constraints,excludedIds:excludedIds||[]};
   state.quantity=1;state.note="";state.orderAccepted=false;state.sessionState="WAITING_CONFIRM";
   var head=prefix||"幫你找到幾個選擇，這幾間都符合你剛剛的需求。";
