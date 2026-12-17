@@ -991,7 +991,7 @@ function simulateReminder(simTime,simLoc){
   }else if(inWindow){
     state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;
     state.sessionState="ASKING";state.simAsking=true;
-    pushMsg("assistant","（模擬）到吃飯時間囉！今天想吃點什麼？");
+    pushMsg("assistant","（模擬）今天想吃點什麼？");
   }else{
     state.simAsking=false;if(state.sessionState==="ASKING")state.sessionState="IDLE";
     pushMsg("assistant","（模擬）還沒到用餐時間，先不打擾你。到了我會提醒。");
@@ -1126,7 +1126,7 @@ function chatHtml(){
   h+='<div class="section-head"><h2>跟飯糰點餐</h2><span class="state-pill">'+
     (state.sessionState==="WAITING_CONFIRM"?(state.orderAccepted?"最後確認":"等你說好呀"):STATE_LABEL[state.sessionState])+"</span></div>";
   h+='<div class="card"><div class="chat-log" id="chat-log" aria-live="polite" aria-label="對話紀錄">';
-  if(!state.messages.length)h+='<p class="chat-empty">老闆，想吃什麼？直接告訴我，或點下面一句。</p>';
+  if(!state.messages.length)h+='<p class="chat-empty">今天想吃點什麼？直接告訴我，或點下面一句。</p>';
   else h+=state.messages.map(function(m){
     return'<div class="msg-row '+m.role+'"><p class="msg '+m.role+'">'+esc(m.text)+"</p></div>";
   }).join("");
@@ -1414,7 +1414,7 @@ function runVerification(){
   add("用餐紀錄",MEAL_RECORDS.length===7&&MEAL_RECORDS.map(function(r){return r[2];}).join(",")==="7,5,4,3,3,2,2"&&recordsHtml.indexOf("Uber Eats 最近 30 筆（11/10–12/17）")>=0,"常訂 7 家次數正確，只顯示紀錄摘要");
   var savedTab=state.tab,savedSimAsking=state.simAsking,alarmsBefore=JSON.stringify(state.alarms);
   state.tab="more";simulateReminder("12:00","dorm");
-  var simOk=state.tab==="home"&&state.sessionState==="ASKING"&&state.messages[state.messages.length-1].text==="（模擬）到吃飯時間囉！今天想吃點什麼？"&&chipsForState().join(",")==="直接點餐，幫我挑一餐,稍後提醒,今天先不吃,我已經吃過了";
+  var simOk=state.tab==="home"&&state.sessionState==="ASKING"&&state.messages[state.messages.length-1].text==="（模擬）今天想吃點什麼？"&&chipsForState().join(",")==="直接點餐，幫我挑一餐,稍後提醒,今天先不吃,我已經吃過了";
   simulateReminder("12:00","outside");
   simOk=simOk&&state.messages[state.messages.length-1].text==="（模擬）你現在好像不在宿舍附近，今天還需要我提醒你吃飯嗎？";
   simulateReminder("12:00","unknown");
@@ -1601,7 +1601,7 @@ setInterval(function(){
     if((a.time===hhmm||snoozed)&&state.rungKey!==a.id+"-"+hhmm+"-"+(snoozed?"s":"")){
       state.rungKey=a.id+"-"+hhmm+"-"+(snoozed?"s":"");
       state.ringingId=a.id;
-      pushMsg("assistant","到吃飯時間囉！今天想吃點什麼？");
+      pushMsg("assistant","今天想吃點什麼？直接告訴我，或點下面一句。");
       render();scrollChat();
     }
   });
