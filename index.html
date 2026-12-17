@@ -1221,8 +1221,9 @@
           state.quantity = Math.min(10, Math.max(1, state.quantity + Number(btn.getAttribute("data-d"))));
           render();
         } else if (action === "confirm-order") {
-          confirmOrder(); render();
-          scrollToId("order-tracking");
+          // 按下面確認訂單，對話也同步發送「確認訂單」，走同一條確認流程
+          handleUserText("確認訂單");
+          if (!state.pending && state.order) scrollToId("order-tracking");
         }
         else if (action === "advance") advanceOrder(btn.getAttribute("data-to"));
         else if (action === "cancel-order") { cancelOrder(true); render(); }
