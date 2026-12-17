@@ -613,12 +613,8 @@ function ratingText(c){
   return parts.join(" · ");
 }
 function recommendText(c){
-  var rating=ratingText(c);
-  var eta=c.etaMinutes?"約 "+c.etaMinutes+" 分鐘送達":"送達時間以平台為準";
-  var price="參考價 "+c.total+" 元";
-  var drink="，"+accompanimentLabel(c);
-  return pick(["我比較推薦","這家不錯：","幫你挑了這家："])+c.shop+"的"+c.item+"（"+price+(rating?"，"+rating:"")+"，"+eta+
-    drink+(c.promo?"，今天還有「"+c.promo+"」":"")+"）。理由是"+c.reasons.join("、")+"。";
+  /* 短句：店名品項＋價格＋附飲料/湯；評分、營業時間、送達時間在推薦卡，不重複 */
+  return "推薦"+c.shop+"的"+c.item+"，"+c.total+" 元，"+accompanimentLabel(c)+"。";
 }
 function doRecommend(constraints,excludedIds,prefix){
   if(state.platform==="foodpanda"){
@@ -651,11 +647,7 @@ function doRecommend(constraints,excludedIds,prefix){
   }
   state.pending={candidates:result.candidates,relaxed:result.relaxed,constraints:constraints,excludedIds:excludedIds||[]};
   state.quantity=1;state.note="";state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
-  var head=prefix||"幫你找到幾個選擇，這幾間都符合你剛剛的需求。";
-  if(result.closedCount)head+="現在休息的店我先避開了。";
-  
-  if(constraints.budget!=null&&constraints.budget<=100)head+="這個預算能選擇的餐點比較少，我幫你找幾個接近的選項。";
-  pushMsg("assistant",head+recommendText(result.candidates[0]));
+  pushMsg("assistant",(prefix||"")+recommendText(result.candidates[0]));
 }
 function giveUpRecommendation(){
   /* 算了：只取消這次推薦/待確認，不動已下單訂單 */
@@ -833,10 +825,10 @@ function handleUserText(raw){
   if(/放寬預算/.test(text)){
     var base=state.pending?state.pending.constraints:emptyConstraints();
     var c=mergeConstraints(base,{});c.budget=(c.budget||100)+50;
-    doRecommend(c,[],"好，預算放寬到 "+c.budget+" 元以內。");
+    doRecommend(c,[],"預算放寬到 "+c.budget+" 元以內。");
     render();scrollChat();return;
   }
-  if(/改自取/.test(text)){pushMsg("assistant","好，改自取就不用外送費，選擇會多一點。我幫你重新找。");
+  if(/改自取/.test(text)){pushMsg("assistant","好，改自取。");
     var c2=state.pending?Object.assign({},state.pending.constraints):emptyConstraints();
     doRecommend(c2,[]);render();scrollChat();return;}
   if(/^(好吧|嗯|嗯好|嗯嗯|再看看|考慮一下|想一下|都可以吧|隨便啦)[。！!~～ ]*$/.test(text)){
@@ -883,7 +875,7 @@ function handleUserText(raw){
     render();scrollChat();return;
   }
   if(/^(隨便|隨便吃|都可以|幫我決定|選擇困難|不知道吃什麼|不知道要吃什麼)[。！!~～ ]*$/.test(text)){
-    doRecommend(state.lastConstraints||emptyConstraints(),[],pick(["那我幫你挑幾間評價不錯的店。","交給我，我幫你決定。"]));render();scrollChat();return;
+    doRecommend(state.lastConstraints||emptyConstraints(),[],pick(["好，我幫你挑。","交給我，我幫你決定。"]));render();scrollChat();return;
   }
   if(/有什麼好吃|推薦一下|推薦吃的|幫我挑一餐|直接點餐/.test(text)){
     doRecommend(state.lastConstraints||emptyConstraints(),[],pick(["好，我幫你看看現在有什麼好吃的。","來，我幫你挑。"]));render();scrollChat();return;
@@ -956,7 +948,7 @@ function directOrder(drawnItem){
   }
   if(state.pending){render();scrollChat();return;}
   pushMsg("user","直接點餐，幫我挑一餐");
-  doRecommend(emptyConstraints(),[],"那我幫你挑幾間評價不錯的店。");
+  doRecommend(emptyConstraints(),[],"好，我幫你挑。");
   render();scrollChat();
 }
 
@@ -1212,7 +1204,7 @@ var DEMO=[
  ["3. 決定權重","決策系統",[["system","價格、評價、距離、促銷一起算，忌口先排除，休息中的店先避開。"]]],
  ["4. 發展解決方案","決策系統",[["system","幫你找到幾個選擇，這幾間都符合你剛剛的需求。"]]],
  ["5. 分析解決方案","決策系統",[["system","每家都算分，其他選擇也可以點「選這家」。"]]],
- ["6. 選擇解決方案","對話介面",[["assistant","我比較推薦餃餃好喫 深夜食堂的水餃十顆，參考價 90 元，平台 ★4.8/5，約 23 分鐘送達，附紅茶（微糖）。"],["user","好呀。"],["assistant","好，最後確認訂單：餃餃好喫 深夜食堂 水餃十顆 x1，紅茶（微糖），總價 90 元（參考價，以平台為準），約 23 分鐘送達。按「確認訂單」才下單。"]]],
+ ["6. 選擇解決方案","對話介面",[["assistant","推薦餃餃好喫 深夜食堂的水餃十顆，90 元，附紅茶（微糖）。"],["user","好呀。"],["assistant","好，最後確認訂單：餃餃好喫 深夜食堂 水餃十顆 x1，紅茶（微糖），總價 90 元（參考價，以平台為準），約 23 分鐘送達。按「確認訂單」才下單。"]]],
  ["7. 執行解決方案","訂單追蹤",[["user","確認訂單。"],["assistant","訂單已經送出囉，現在等待店家確認。"],["assistant","店家已經接單，正在準備你的餐點。"],["assistant","外送員已經取餐，正在送往你的位置。"],["assistant","餐點送達囉！記得趁熱吃。"]]],
  ["8. 評估決策效能","學習回饋",[["user","紅茶太甜了。"],["assistant","收到，太甜我記住了。無料飲料已為您調成無糖，下次會注意。餐點吃完了嗎？"],["user","吃完了。"],["assistant","吃飽就好，我幫你記下來了。餐點口味如何？好吃、普通，還是不好吃？"],["user","好吃。"],["assistant","太好了！看來今天選得不錯。"]]],
  ["9. 再回到確認問題","學習回饋",[["system","甜度偏好已更新，下一餐提醒時會用新的偏好推薦。"]]]
