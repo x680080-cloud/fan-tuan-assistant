@@ -118,7 +118,7 @@
       .candidate { border-radius: 1rem; padding: 1rem; background: var(--bg); list-style: none; }
       .candidate.top { background: var(--surface-alt); box-shadow: inset 0 0 0 2px var(--accent); }
       .candidate .row { display: flex; flex-direction: column; align-items: stretch; gap: .35rem; }
-      .rating-pill { align-self: flex-start; max-width: 100%; white-space: nowrap; background: var(--nori); color: #f5efe6; border-radius: 999px; padding: .18rem .55rem; font-size: .68rem; font-weight: 800; line-height: 1.3; }
+      .rating-pill { display: inline-flex; align-self: flex-start; max-width: 100%; white-space: nowrap; background: var(--nori); color: #f5efe6; border-radius: 999px; padding: .22rem .6rem; font-size: .75rem; font-weight: 800; line-height: 1.3; }
       .candidate p { margin: 0; }
       .candidate details, details.plain { margin-top: .5rem; }
       .candidate summary, details.plain summary { cursor: pointer; font-size: .875rem; font-weight: 700; color: var(--dim); padding: .375rem 0; }
@@ -908,7 +908,7 @@ function candidateHtml(c,rank){
   var hoursText="🕐 "+hoursLabel+(info?(open===true?" · 營業中":open===false?" · 現在休息":""):"");
   return'<li class="candidate'+(rank===0?" top":"")+'">'+
     '<div class="row"><p class="black cand-title">'+(rank===0?"★ ":"")+esc(c.shop)+" · "+esc(c.item)+"</p>"+
-     '<span class="rating-pill">平台'+(c.rating?"★"+c.rating.toFixed(1)+"/5":"★未查到")+" · Google"+(c.googleRating?"★"+c.googleRating.toFixed(1)+"/5":"★未查到")+"</span></div>"+
+     '<span class="rating-pill">平台 '+(c.rating?"★"+c.rating.toFixed(1)+"/5":"★未查到")+" · Google "+(c.googleRating?"★"+c.googleRating.toFixed(1)+"/5":"★未查到")+"</span></div>"+
     '<p class="meta-line">'+esc(meta)+"</p>"+
     '<p class="small dim drink-line">附'+esc(c.drinkName)+"（"+(c.drinkHasTopping?"有料":"無料")+" · "+c.sweetnessLabel+"） · "+esc(hoursText)+"</p>"+
     (rank>0?'<div class="chips"><button type="button" class="chip" data-action="choose" data-id="'+esc(c.id)+'">選這家</button></div>':"")+
