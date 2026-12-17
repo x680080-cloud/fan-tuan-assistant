@@ -322,9 +322,10 @@ var SIM_CATALOG=(function(){
   return items;
 })();
 /* ---------- 真實平台店家（只保留店名與營業時間，價格為參考） ---------- */
-function real(shop,item,price,rating,eta,temp,type,drink,topping){
+function real(shop,item,price,rating,eta,temp,type,drink,topping,drinkOnly){
   return{id:"real-"+shop,shop:shop,item:item,price:price,rating:rating,etaMinutes:eta,temp:temp,type:type,
-    drinkName:drink||"飲料",drinkHasTopping:!!topping,distanceM:null,promo:"",promoOff:0,fee:0,real:true,googleRating:null};
+    drinkName:drink||"飲料",drinkHasTopping:!!topping,distanceM:null,promo:"",promoOff:0,fee:0,real:true,googleRating:null,
+    drinkOnly:!!drinkOnly};
 }
 var REAL_CATALOG=[
  real("猛甲生魚片 中壢店","綜合生魚片丼",280,4.7,11,"cold","rice","綠茶"),
@@ -340,7 +341,7 @@ var REAL_CATALOG=[
  real("不早脆皮雞排中壢店","脆皮雞排",85,4.8,24,"hot","other","紅茶"),
  real("麻吉臭臭鍋－健行店","臭臭鍋",180,4.7,28,"hot","other","冬瓜茶"),
  real("陳記鹹酥雞-中園總店","鹹酥雞",100,4.7,21,"hot","other","綠茶"),
- real("壹等賞茶飲","珍珠奶茶",65,4.8,19,"cold","other","珍珠奶茶",true),
+ real("壹等賞茶飲","珍珠奶茶",65,4.8,19,"cold","other","珍珠奶茶",true,true), /* 純飲料店，不能當一餐 */
  real("御品源小吃","滷肉飯",80,4.7,14,"hot","rice","冬瓜茶"),
  real("饕饕食堂-健康餐盒","健康餐盒",150,4.8,27,"room","rice","綠茶"),
  real("阿秋鹹粥 中原店","鹹粥",80,4.6,10,"hot","rice","紅茶"),
@@ -381,7 +382,9 @@ function scoreItem(item,prefs){
   c.breakdown={price:Math.round(priceScore*10)/10,rating:Math.round(ratingScore*10)/10,distance:Math.round(distScore*10)/10,promo:Math.round(promoScore*10)/10,penalty:penalty};
   return c;
 }
-function emptyConstraints(){return{budget:null,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[]};}
+var DRINK_ONLY_ITEMS=["珍珠奶茶","椰果紅茶","布丁奶茶","仙草奶茶","冬瓜茶","古早味紅茶","茉香綠茶","四季春烏龍","紅茶","綠茶","奶茶","手搖飲"];
+function isDrinkOnly(item){return !!item.drinkOnly||DRINK_ONLY_ITEMS.indexOf(item.item)>=0;}
+function emptyConstraints(){return{budget:null,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false};}
 function passesHard(item,c){
   if(c.budget!=null&&totalOf(item,1)>c.budget)return false;
   var hay=item.shop+item.item+item.drinkName;
@@ -397,6 +400,13 @@ function catalog(){return state.mode==="real"?REAL_CATALOG:SIM_CATALOG;}
 function recommend(constraints,prefs,excludeIds,when){
   var applied=Object.assign({},constraints),relaxed=[];
   var pool=catalog().filter(function(i){return excludeIds.indexOf(i.id)<0;});
+  /* 飲料不能當一餐：正餐/低預算/換一個/其他選擇都排除純飲料，明說想喝才推薦 */
+  if(constraints.wantDrink){
+    var drinkPool=pool.filter(isDrinkOnly);
+    if(drinkPool.length)pool=drinkPool;
+  }else{
+    pool=pool.filter(function(i){return !isDrinkOnly(i);});
+  }
   var openPool=pool.filter(function(i){return isOpen(i,when)!==false;});
   var closedCount=pool.length-openPool.length;
   var usable=openPool.length?openPool:pool;
@@ -430,6 +440,12 @@ function extractConstraints(text){
   else if(/麵/.test(text))c.type="noodle";
   else if(/飯/.test(text))c.type="rice";
   for(var i=0;i<KEYWORDS.length;i++)if(text.indexOf(KEYWORDS[i])>=0){c.keyword=KEYWORDS[i];break;}
+  if(/想喝|喝珍|來一杯|珍珠奶茶|珍奶|手搖|奶茶|茶飲|想喝飲料|喝飲料/.test(text)&&!/太甜|太淡|不夠甜/.test(text)){
+    c.wantDrink=true;
+    if(/珍奶|珍珠奶茶/.test(text))c.keyword="珍珠奶茶";
+    else if(c.keyword==="冬瓜茶")c.keyword="冬瓜茶";
+    else if(!/奶茶|茶飲|手搖/.test(text))c.keyword=null;
+  }
   var ex=[];
   if(/不吃牛|不要牛|忌牛/.test(text))ex.push("牛");
   if(/不吃豬|不要豬|忌豬/.test(text))ex.push("豬","滷肉","排骨");
@@ -443,6 +459,8 @@ function extractConstraints(text){
 function mergeConstraints(base,add){
   var c=Object.assign({},base||emptyConstraints());
   ["budget","maxMinutes","temp","type","keyword"].forEach(function(k){if(add[k]!=null)c[k]=add[k];});
+  if(add.wantDrink)c.wantDrink=true;
+  else if(add.type||(add.keyword&&["珍珠奶茶","冬瓜茶"].indexOf(add.keyword)<0))c.wantDrink=false;
   c.excludeKeywords=(c.excludeKeywords||[]).concat(add.excludeKeywords||[])
     .filter(function(v,i,a){return a.indexOf(v)===i;});
   return c;
@@ -743,14 +761,15 @@ function handleUserText(raw){
     doRecommend(cb,[],"好，幫你找便當。");render();scrollChat();return;
   }
   var add=extractConstraints(text);
-  var hasCond=add.budget!=null||add.maxMinutes!=null||add.temp||add.type||add.keyword||add.excludeKeywords.length;
-  if(/想吃|要吃|推薦|幫我挑|來一份|餓|改成|換成|改吃|更新條件|不要辣|元以內/.test(text)||hasCond){
+  var hasCond=add.budget!=null||add.maxMinutes!=null||add.temp||add.type||add.keyword||add.wantDrink||add.excludeKeywords.length;
+  if(/想吃|要吃|想喝|推薦|幫我挑|來一份|來一杯|餓|改成|換成|改吃|更新條件|不要辣|元以內/.test(text)||hasCond){
     var merged=state.pending&&state.sessionState==="WAITING_CONFIRM"
       ?mergeConstraints(state.pending.constraints,add):add;
     var prefix="";
     if(/我想吃麵|想吃麵/.test(text))prefix="沒問題，幫你找一些麵食選擇。";
     else if(add.temp==="hot")prefix="好的，我會優先幫你找熱食。";
-    else if(add.temp==="cold")prefix="收到，這次幫你找一些冰涼的餐點或飲料。";
+    else if(add.wantDrink)prefix="好，幫你找飲料。";
+    else if(add.temp==="cold")prefix="收到，這次幫你找一些冰涼的餐點。";
     else if(add.budget!=null)prefix="好的，我會幫你控制在 "+add.budget+" 元以內（含外送費）。";
     else if(add.excludeKeywords.indexOf("辣")>=0)prefix="收到，這次會避開辣味餐點。";
     else if(/改成|換成|更新/.test(text))prefix="沒問題，我幫你更新剛剛的條件。";
@@ -1106,6 +1125,9 @@ function runVerification(){
   var night=new Date(2026,11,17,23,52);
   var r4=recommend(emptyConstraints(),prefs,[],night);
   add("真實店家與營業時間",r4.candidates.length&&r4.candidates.every(function(c){return c.real&&isOpen(c,night)!==false;}),"深夜推薦避開休息店："+r4.candidates.map(function(c){return c.shop;}).join("、"));
+  var rLow=recommend({budget:100,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false},prefs,[],new Date(2026,11,17,12,0));
+  var rDrink=recommend({budget:null,maxMinutes:null,temp:null,type:null,keyword:"珍珠奶茶",excludeKeywords:[],wantDrink:true},prefs,[],new Date(2026,11,17,12,0));
+  add("飲料不能當一餐",rLow.candidates.every(function(c){return !isDrinkOnly(c);})&&rDrink.candidates.length&&rDrink.candidates.every(function(c){return isDrinkOnly(c);}),"低預算正餐排除純飲料店；明說想喝珍奶才推薦 "+(rDrink.candidates[0]?rDrink.candidates[0].shop:"無"));
   add("真實評分標示",REAL_CATALOG.every(function(c){return c.googleRating==null||typeof c.googleRating==="number";}),"平台評分用已知資料，Google 查不到標未查到，不編造");
   state.mode=savedMode;state.platform=savedPlatform;
   add("對話：好呀閘門",true,"回好呀只開啟最後確認訂單，按確認訂單才下單");
@@ -1243,7 +1265,7 @@ document.addEventListener("click",function(e){
     if(a){a.enabled=!a.enabled;render();}
   }
   else if(action==="draw"){
-    var pool=catalog().filter(function(i){return isOpen(i)!==false;});
+    var pool=catalog().filter(function(i){return isOpen(i)!==false&&!isDrinkOnly(i);}); /* 抽餐不抽純飲料 */
     if(state.mode==="real"&&state.platform==="foodpanda"){
       setNotice("Foodpanda 店家還沒查證，先改用 Uber Eats。");render();return;
     }
