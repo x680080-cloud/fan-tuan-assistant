@@ -888,6 +888,12 @@
         h += '<p class="small dim" style="margin-top:.75rem">預估 ' + o.etaMinutes + " 分鐘</p>" +
           '<p class="small bold dim" style="margin:.25rem 0 0">示範版，不會真的下單付款。真訂餐回對話找麻糬，確認訂單後幫你訂。</p>';
         if (inProgress) {
+          if (o.status === "SUBMITTED" || o.status === "ACCEPTED") {
+            h += '<div class="chips"><button type="button" data-action="cancel-order" style="color:var(--danger);font-weight:700;padding:.5rem .75rem">取消訂單</button></div>' +
+              '<p class="small dim">外送員取餐前都能取消訂單。</p>';
+          } else if (o.status === "PICKED_UP") {
+            h += '<p class="small dim">外送員已取餐，不能取消訂單。</p>';
+          }
           h += '<details class="plain"><summary>模擬控制</summary>' +
             '<label class="small bold" style="display:flex;align-items:center;gap:.5rem;margin-top:.75rem;min-height:2.25rem">' +
             '<input type="checkbox" id="auto-advance" ' + (state.autoAdvance ? "checked" : "") +
@@ -896,9 +902,7 @@
             (o.status === "SUBMITTED" ? '<button type="button" class="btn-soft" data-action="advance" data-to="ACCEPTED">商家接單</button>' : "") +
             (o.status === "ACCEPTED" ? '<button type="button" class="btn-soft" data-action="advance" data-to="PICKED_UP">外送員取餐</button>' : "") +
             (o.status === "PICKED_UP" ? '<button type="button" class="btn-soft" data-action="advance" data-to="DELIVERED">送達</button>' : "") +
-            '<button type="button" data-action="cancel-order" style="color:var(--danger);font-weight:700;padding:.5rem .75rem">取消訂單</button>' +
             "</div>" +
-            (o.status === "PICKED_UP" ? '<p class="small dim">外送員已取餐，此時取消會被擋下並說明原因。</p>' : "") +
             "</details>";
         }
         if (o.history.length) {
