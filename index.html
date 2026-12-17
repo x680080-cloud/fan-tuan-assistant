@@ -494,7 +494,7 @@ function freshState(keep){
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,quantity:1,note:"",
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
     simTime:"now",simLoc:"dorm",simResult:"",
-    prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
+    prefs:keep&&prev?prev.prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
     checklist:{},verifyResults:null,demoStep:0
   };
 }
@@ -925,7 +925,7 @@ function chatHtml(){
   }).join("")+"</div>";
   h+='<form class="chat-form" id="chat-form"><input id="chat-input" aria-label="跟飯糰說想吃什麼" placeholder="例如：想吃熱的，飯跟麵都可以" autocomplete="off" />'+
      '<button type="submit" class="btn-accent">送出</button></form>';
-  h+='<button type="button" class="reset-link" data-action="reset">重設：清除對話、訂單與偏好</button>';
+  h+='<button type="button" class="reset-link" data-action="reset">重設：清除對話與訂單</button>';
   if(state.pending&&state.pending.candidates.length){
     var top=state.pending.candidates[0];
     h+='<div style="margin-top:1.25rem"><h3 class="black" style="margin:0">飯糰推薦</h3>';
@@ -1052,10 +1052,10 @@ function habitsHtml(){
     return'<div><label for="'+id+'">'+label+'</label><select id="'+id+'">'+
       SWEETNESS_ORDER.map(function(k){return'<option value="'+k+'"'+(val===k?" selected":"")+">"+SWEETNESS_LABEL[k]+"</option>";}).join("")+"</select></div>";
   }
-  return'<p class="small dim" style="margin:0">甜度與口味偏好，可改可重設。飯糰會從你的點餐和回饋慢慢學，學錯可以改。</p>'+
+  return'<p class="small dim" style="margin:0">甜度與口味偏好，可改；重設不會清掉偏好。飯糰會從你的點餐和回饋慢慢學，學錯可以改。</p>'+
     '<div class="habit-grid">'+sel("sweet-plain","無料飲料甜度",state.prefs.sweetnessPlain)+
     sel("sweet-topping","有料飲料甜度",state.prefs.sweetnessTopping)+"</div>"+
-    '<div class="chips"><button type="button" class="btn-soft" data-action="reset">重設：清除對話、訂單與偏好</button></div>';
+    '<div class="chips"><button type="button" class="btn-soft" data-action="reset">重設：清除對話與訂單</button></div>';
 }
 var DEMO=[
  ["1. 確認問題","智慧鬧鐘",[["assistant","到吃飯時間囉！今天想吃點什麼？"],["user","想吃熱的，飯跟麵都可以。"]]],
@@ -1090,7 +1090,7 @@ var CHECKLIST=[
  ["order","訂單：取餐前可取消，取餐後不能取消"],
  ["feedback","回饋：吃完、飲料甜度、餐點口味分開記錄"],
  ["modes","模擬與真實平台可切換，真實店名與營業時間正確"],
- ["reset","重設清除對話、訂單與偏好，甜度回微糖"]
+ ["reset","重設只清除對話與訂單，偏好與甜度保留"]
 ];
 function verifyHtml(){
   var done=CHECKLIST.filter(function(c){return state.checklist[c[0]];}).length;
@@ -1140,7 +1140,7 @@ function moreHtml(){
   var panels=[
     ["guide","怎麼訂餐","直接點餐、回好呀、確認訂單",guideHtml],
     ["smart","智慧鬧鐘","試試看會不會提醒",smartHtml],
-    ["habits","我的習慣","甜度與口味偏好，可改可重設",habitsHtml],
+    ["habits","我的習慣","甜度與口味偏好，可改",habitsHtml],
     ["demo","示範情境","九步驟走一次",demoHtml],
     ["verify","驗證清單","一鍵檢查，逐項勾選",verifyHtml]
   ];
@@ -1257,7 +1257,7 @@ document.addEventListener("click",function(e){
     clearTimeout(advanceTimer);
     var tab=state.tab,panel=state.openPanel;
     state=freshState(true);state.tab=tab;state.openPanel=panel;
-    setNotice("已重設，回到預設。");render();
+    setNotice("已重設，偏好保留。");render();
   }
   else if(action==="toggle-alarm"){
     var a=state.alarms.filter(function(x){return x.id===Number(btn.getAttribute("data-id"));})[0];
