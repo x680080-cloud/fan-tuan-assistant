@@ -1065,7 +1065,7 @@ function demoHtml(){
     return'<div class="msg-row '+m[0]+'"><p class="msg '+m[0]+'">'+esc(m[1])+"</p></div>";
   }).join("")+"</div>";
   h+='<div class="chips"><button type="button" class="btn-soft" data-action="demo-prev" '+(state.demoStep===0?"disabled":"")+'>上一步</button>'+
-     '<button type="button" class="btn-accent" data-action="demo-next" '+(state.demoStep===DEMO.length-1?"disabled":"")+'>下一步</button></div>';
+     '<button type="button" class="btn-accent" data-action="demo-next">下一步</button></div>';
   return h;
 }
 var CHECKLIST=[
@@ -1125,7 +1125,7 @@ function moreHtml(){
     ["guide","怎麼訂餐","直接點餐、回好呀、確認訂單",guideHtml],
     ["smart","智慧鬧鐘","試試看會不會提醒",smartHtml],
     ["habits","我的習慣","甜度與口味偏好，可改",habitsHtml],
-    ["demo","示範情境","九步驟走一次",demoHtml],
+    ["demo","示範情境","九步驟迴圈，第9步回第1步",demoHtml],
     ["verify","驗證清單","一鍵檢查，逐項確認",verifyHtml]
   ];
   return'<section class="block"><div class="section-head"><h2>更多</h2></div>'+panels.map(function(p){
@@ -1278,7 +1278,7 @@ document.addEventListener("click",function(e){
   }
   else if(action==="demo"){state.demoStep=Number(btn.getAttribute("data-i"));render();}
   else if(action==="demo-prev"){state.demoStep=Math.max(0,state.demoStep-1);render();}
-  else if(action==="demo-next"){state.demoStep=Math.min(DEMO.length-1,state.demoStep+1);render();}
+  else if(action==="demo-next"){state.demoStep=(state.demoStep+1)%DEMO.length;render();}
   else if(action==="check"){
     var cid=btn.getAttribute("data-id");state.checklist[cid]=!state.checklist[cid];render();
   }
