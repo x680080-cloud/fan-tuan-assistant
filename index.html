@@ -229,36 +229,71 @@
       function mascotSvg(mood, size) {
         var eyes, mouth;
         if (mood === "sleep" || mood === "happy") {
-          eyes = '<path d="M78 108 q8 7 16 0" stroke="#1e2b26" stroke-width="5" fill="none" stroke-linecap="round"/>' +
-                 '<path d="M126 108 q8 7 16 0" stroke="#1e2b26" stroke-width="5" fill="none" stroke-linecap="round"/>';
+          /* 笑眼：彎彎的 ^ ^，眼尾再加一小撇 */
+          eyes = '<path d="M72 110 q12 -13 24 0" stroke="#3a2a24" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+                 '<path d="M124 110 q12 -13 24 0" stroke="#3a2a24" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+                 '<path d="M70 104 l-5 -4 M150 104 l5 -4" stroke="#3a2a24" stroke-width="4" fill="none" stroke-linecap="round"/>';
         } else if (mood === "ringing") {
-          eyes = '<circle cx="86" cy="104" r="7" fill="#1e2b26"/><circle cx="134" cy="104" r="7" fill="#1e2b26"/>' +
-                 '<circle cx="88.5" cy="101.5" r="2.4" fill="#fff"/><circle cx="136.5" cy="101.5" r="2.4" fill="#fff"/>';
+          eyes = '<ellipse cx="84" cy="106" rx="8" ry="10" fill="#3a2a24"/><ellipse cx="136" cy="106" rx="8" ry="10" fill="#3a2a24"/>' +
+                 '<circle cx="87" cy="102" r="3" fill="#fff"/><circle cx="139" cy="102" r="3" fill="#fff"/>' +
+                 '<circle cx="81.5" cy="110" r="1.6" fill="#ffd9e2"/><circle cx="133.5" cy="110" r="1.6" fill="#ffd9e2"/>';
         } else {
-          eyes = '<circle cx="86" cy="105" r="5.5" fill="#1e2b26"/><circle cx="134" cy="105" r="5.5" fill="#1e2b26"/>' +
-                 '<circle cx="88" cy="103" r="1.8" fill="#fff"/><circle cx="136" cy="103" r="1.8" fill="#fff"/>';
+          /* 大眼睛＋雙高光＋小睫毛 */
+          eyes = '<ellipse cx="84" cy="107" rx="7.5" ry="9.5" fill="#3a2a24"/><ellipse cx="136" cy="107" rx="7.5" ry="9.5" fill="#3a2a24"/>' +
+                 '<circle cx="87" cy="103" r="2.8" fill="#fff"/><circle cx="139" cy="103" r="2.8" fill="#fff"/>' +
+                 '<circle cx="81.5" cy="111" r="1.5" fill="#ffd9e2"/><circle cx="133.5" cy="111" r="1.5" fill="#ffd9e2"/>' +
+                 '<path d="M76 99 l-5 -4 M144 99 l5 -4" stroke="#3a2a24" stroke-width="4" fill="none" stroke-linecap="round"/>';
         }
-        if (mood === "hungry" || mood === "ringing") mouth = '<ellipse cx="110" cy="126" rx="9" ry="11" fill="#8a4b2f"/>';
-        else if (mood === "sleep") mouth = '<ellipse cx="110" cy="124" rx="5" ry="6" fill="#8a4b2f"/>';
-        else mouth = '<path d="M99 120 q11 10 22 0" stroke="#1e2b26" stroke-width="5" fill="none" stroke-linecap="round"/>';
+        if (mood === "hungry" || mood === "ringing")
+          mouth = '<path d="M98 121 q12 16 24 0 q-3 14 -12 14 q-9 0 -12 -14 Z" fill="#8a4b2f"/>' +
+                  '<ellipse cx="110" cy="130" rx="6" ry="3.6" fill="#ff9db1"/>';
+        else if (mood === "sleep")
+          mouth = '<ellipse cx="110" cy="126" rx="5" ry="6.5" fill="#8a4b2f"/><ellipse cx="110" cy="129" rx="3" ry="2.4" fill="#ff9db1"/>';
+        else
+          /* 貓嘴 ω */
+          mouth = '<path d="M96 121 q7 8 14 0 q7 8 14 0" stroke="#3a2a24" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
         var steam = (mood === "hungry" || mood === "happy" || mood === "ringing")
           ? '<g stroke="#ffb59d" stroke-width="5" fill="none" stroke-linecap="round">' +
-            '<path class="steam-line" d="M82 34 q-6 -10 0 -20"/>' +
-            '<path class="steam-line" style="animation-delay:.7s" d="M110 30 q-6 -10 0 -20"/>' +
-            '<path class="steam-line" style="animation-delay:1.4s" d="M138 34 q-6 -10 0 -20"/></g>' : "";
-        var zzz = mood === "sleep" ? '<text x="158" y="52" font-size="30" font-weight="900" fill="#6a8eae">z</text>' : "";
+            '<path class="steam-line" d="M78 36 q-7 -10 0 -20"/>' +
+            '<path class="steam-line" style="animation-delay:.7s" d="M110 32 q-7 -10 0 -20"/>' +
+            '<path class="steam-line" style="animation-delay:1.4s" d="M142 36 q-7 -10 0 -20"/></g>' : "";
+        var zzz = mood === "sleep"
+          ? '<text x="156" y="58" font-size="24" font-weight="900" fill="#6a8eae">z</text>' +
+            '<text x="172" y="42" font-size="32" font-weight="900" fill="#6a8eae">z</text>' : "";
+        var sparkles = mood === "sleep" ? "" :
+          '<g fill="#ffc2d1"><path d="M38 78 l2.6 6.4 6.4 2.6 -6.4 2.6 -2.6 6.4 -2.6 -6.4 -6.4 -2.6 6.4 -2.6 Z"/>' +
+          '<path d="M182 70 l2.2 5.4 5.4 2.2 -5.4 2.2 -2.2 5.4 -2.2 -5.4 -5.4 -2.2 5.4 -2.2 Z"/></g>' +
+          '<path d="M184 112 c-4 -6 -14 -2 -12 5 c1.4 5 7 8 12 12 c5 -4 10.6 -7 12 -12 c2 -7 -8 -11 -12 -5 Z" fill="#ff8fa3" opacity=".85"/>';
         return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 220 220" role="img" aria-label="飯糰小助理" class="' +
-          (mood === "ringing" ? "mascot-wiggle" : "mascot-bob") + '">' + steam + zzz +
-          '<path d="M110 34 C122 34 168 118 178 152 C185 176 172 192 148 192 L72 192 C48 192 35 176 42 152 C52 118 98 34 110 34 Z" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
-          '<g fill="#f3e3cf"><ellipse cx="72" cy="128" rx="5" ry="3" transform="rotate(-24 72 128)"/>' +
-          '<ellipse cx="150" cy="120" rx="5" ry="3" transform="rotate(20 150 120)"/>' +
-          '<ellipse cx="128" cy="72" rx="5" ry="3" transform="rotate(-14 128 72)"/>' +
-          '<ellipse cx="90" cy="66" rx="5" ry="3" transform="rotate(28 90 66)"/></g>' +
-          '<circle cx="110" cy="52" r="9" fill="#ff8fa3"/>' +
-          '<rect x="78" y="140" width="64" height="52" rx="9" fill="#1e2b26"/>' +
-          '<rect x="78" y="140" width="64" height="10" rx="5" fill="#2c4238"/>' +
-          '<ellipse cx="66" cy="122" rx="11" ry="7" fill="#ffc2d1" opacity=".9"/>' +
-          '<ellipse cx="154" cy="122" rx="11" ry="7" fill="#ffc2d1" opacity=".9"/>' +
+          (mood === "ringing" ? "mascot-wiggle" : "mascot-bob") + '">' + steam + zzz + sparkles +
+          /* 地面陰影＋小腳 */
+          '<ellipse cx="110" cy="202" rx="52" ry="8" fill="#f0c9b8" opacity=".55"/>' +
+          '<ellipse cx="86" cy="196" rx="14" ry="7" fill="#3a2a24"/><ellipse cx="134" cy="196" rx="14" ry="7" fill="#3a2a24"/>' +
+          /* 揮手的小手手 */
+          '<ellipse cx="34" cy="140" rx="11" ry="8" transform="rotate(-32 34 140)" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
+          '<ellipse cx="186" cy="132" rx="11" ry="8" transform="rotate(38 186 132)" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
+          /* 圓潤飯糰身：矮胖、圓角、大肚子 */
+          '<path d="M110 30 C126 30 158 92 176 132 C190 164 182 194 148 194 L72 194 C38 194 30 164 44 132 C62 92 94 30 110 30 Z" fill="#fffdf8" stroke="#e8d9c8" stroke-width="3"/>' +
+          '<path d="M110 30 C126 30 158 92 176 132 C190 164 182 194 148 194 L72 194 C38 194 30 164 44 132 C62 92 94 30 110 30 Z" fill="none" stroke="#fff" stroke-width="7" opacity=".35" stroke-linejoin="round"/>' +
+          /* 米粒 */
+          '<g fill="#f3e3cf"><ellipse cx="66" cy="136" rx="5.5" ry="3.2" transform="rotate(-24 66 136)"/>' +
+          '<ellipse cx="156" cy="128" rx="5.5" ry="3.2" transform="rotate(20 156 128)"/>' +
+          '<ellipse cx="134" cy="72" rx="5.5" ry="3.2" transform="rotate(-14 134 72)"/>' +
+          '<ellipse cx="86" cy="64" rx="5.5" ry="3.2" transform="rotate(28 86 64)"/>' +
+          '<ellipse cx="58" cy="104" rx="5" ry="3" transform="rotate(16 58 104)"/>' +
+          '<ellipse cx="164" cy="100" rx="5" ry="3" transform="rotate(-18 164 100)"/></g>' +
+          /* 頭頂梅子＋小葉子 */
+          '<path d="M118 38 q12 -14 24 -10 q-4 13 -18 15 Z" fill="#7fb069"/>' +
+          '<circle cx="110" cy="50" r="11" fill="#ff8fa3"/><circle cx="106" cy="46" r="3.4" fill="#ffd9e2"/>' +
+          /* 海苔圍裙：圓角、反光、小愛心 */
+          '<path d="M76 148 q34 -10 68 0 l4 34 q1 12 -12 12 L84 194 q-13 0 -12 -12 Z" fill="#24382f"/>' +
+          '<path d="M76 148 q34 -10 68 0 l1.4 11 q-35 -9 -70.8 0 Z" fill="#355244"/>' +
+          '<path d="M110 166 c-3.4 -5 -11.6 -1.8 -10 4 c1.2 4.2 5.8 6.8 10 10 c4.2 -3.2 8.8 -5.8 10 -10 c1.6 -5.8 -6.6 -9 -10 -4 Z" fill="#ffc2d1"/>' +
+          /* 大腮紅＋斜線 */
+          '<ellipse cx="58" cy="124" rx="14" ry="9" fill="#ffb3c6" opacity=".95"/>' +
+          '<ellipse cx="162" cy="124" rx="14" ry="9" fill="#ffb3c6" opacity=".95"/>' +
+          '<g stroke="#ff8fa3" stroke-width="2.4" stroke-linecap="round" opacity=".8">' +
+          '<path d="M50 120 l6 7 M58 119 l6 7 M156 119 l6 7 M164 120 l6 7"/></g>' +
           eyes + mouth + "</svg>";
       }
 
@@ -888,7 +923,8 @@ function candidateHtml(c,rank){
   var feeLabel=(c.fee||0)===0?"免運費":"外送費 "+c.fee+" 元";
   var meta="含外送 "+c.total+" 元 · "+(c.distanceM?(c.distanceM>=1000?(c.distanceM/1000).toFixed(1)+" 公里":c.distanceM+" 公尺")+" · ":"")+"約 "+c.etaMinutes+" 分鐘 · "+feeLabel;
   var info=hoursOf(c);
-  var hoursText=info?("🕐 "+info.label+(open===true?" · 營業中":open===false?" · 現在休息":"")):"🕐 營業時間以平台為準";
+  var hoursLabel=info?String(info.label).replace(/(營業時間以平台為準)(\s*·\s*\1)+/g,"$1"):"營業時間以平台為準";
+  var hoursText="🕐 "+hoursLabel+(info?(open===true?" · 營業中":open===false?" · 現在休息":""):"");
   return'<li class="candidate'+(rank===0?" top":"")+'">'+
     '<div class="row"><p class="black cand-title">'+(rank===0?"★ ":"")+esc(c.shop)+" · "+esc(c.item)+"</p>"+
      '<span class="rating-pill">'+(c.real?"平台"+(c.rating?"★"+c.rating.toFixed(1)+"/5":"★未查到")+" · Google"+(c.googleRating?"★"+c.googleRating.toFixed(1)+"/5":"★未查到"):"★ 評價 "+c.rating.toFixed(1)+" / 5")+"</span></div>"+
