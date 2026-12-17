@@ -65,7 +65,10 @@
       @media (prefers-reduced-motion: reduce) {
         .mascot-bob, .mascot-wiggle, .steam-line, .pop-in { animation: none; }
       }
-      .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 1rem; }
+      .hero { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 1rem; }
+      .mode-wrap{position:absolute;top:.75rem;right:0;z-index:20;text-align:right}
+      .mode-btn{background:var(--surface);border-radius:999px;padding:.35rem .75rem;font-size:.75rem;font-weight:900;box-shadow:inset 0 0 0 1px var(--border);min-height:2rem}
+      .platform-menu{position:absolute;top:calc(100% + .35rem);right:0;width:8rem;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.18)}
       .hero .date { font-size: .875rem; font-weight: 700; color: var(--dim); margin: 0; }
       .hero h1 { font-size: 1.125rem; font-weight: 700; color: var(--dim); margin: .25rem 0 0; }
       .hero h1.big { font-size: 1.875rem; font-weight: 900; color: var(--text); }
@@ -333,6 +336,21 @@ var REAL_CATALOG=[
  real("有料食堂 中原旗艦店","麻辣鴨血豆腐",180,null,25,"hot","other","紅茶厚鮮奶",true),
  real("肯德基KFC 中壢環中東二店","咔啦雞腿堡套餐",190,null,20,"hot","other","汽水")
 ];
+function sim(shop,item,price,rating,eta,temp,type,drink,dist,fee,promo,promoOff,hours){
+  return{id:"sim-"+shop,shop:shop,item:item,price:price,rating:rating,etaMinutes:eta,temp:temp,type:type,
+    drinkName:drink||"飲料",drinkHasTopping:false,distanceM:dist,promo:promo||"",promoOff:promoOff||0,fee:fee||0,
+    real:false,googleRating:null,drinkOnly:false,hours:hours||null};
+}
+var SIM_CATALOG=[
+ sim("劉阿豪的牛肉麵","紅燒牛肉麵",160,4.8,15,"hot","noodle","冬瓜茶",425,0,"附冬瓜茶",0,{h:daily(mins(11),mins(26)),label:"11:00–02:00"}),
+ sim("飯糰之家","招牌飯糰",65,4.6,10,"room","rice","紅茶",300,0,"",0,{h:daily(mins(6),mins(13)),label:"06:00–13:00"}),
+ sim("熱湯麵館","番茄雞蛋麵",120,4.7,18,"hot","noodle","綠茶",650,15,"",0,{h:daily(mins(10),mins(26)),label:"10:00–02:00"}),
+ sim("阿嬤滷肉飯","滷肉飯便當",110,4.9,14,"hot","rice","冬瓜茶",500,0,"滿百折10",10,{h:daily(mins(10,30),mins(21)),label:"10:30–21:00"}),
+ sim("小巷咖哩屋","雞肉咖哩飯",180,4.7,22,"hot","rice","紅茶",900,20,"",0,{h:daily(mins(11),mins(21,30)),label:"11:00–21:30"}),
+ sim("清爽沙拉吧","雞胸沙拉",150,4.5,16,"cold","other","綠茶",700,15,"",0,{h:daily(mins(9),mins(20)),label:"09:00–20:00"}),
+ sim("夜市鹽酥雞","無骨鹽酥雞",130,4.8,20,"hot","other","冬瓜茶",800,0,"",0,{h:daily(mins(16),mins(29)),label:"16:00–05:00"}),
+ sim("巷口水餃店","高麗菜水餃",90,4.6,13,"hot","other","紅茶",450,0,"",0,{h:daily(mins(10),mins(22)),label:"10:00–22:00"})
+];
 var SWEETNESS_ORDER=["no_sugar","light","half","less","normal"];
 var SWEETNESS_LABEL={no_sugar:"無糖",light:"微糖",half:"半糖",less:"少糖",normal:"全糖"};
 function shiftSweetness(level,delta){var i=SWEETNESS_ORDER.indexOf(level);return SWEETNESS_ORDER[Math.min(4,Math.max(0,i+delta))];}
@@ -373,10 +391,11 @@ function passesHard(item,c){
   if(c.keyword&&hay.indexOf(c.keyword)<0)return false;
   return true;
 }
-function catalog(){return REAL_CATALOG;}
-function recommend(constraints,prefs,excludeIds,when){
+function catalog(){return state&&state.mode==="sim"?SIM_CATALOG:REAL_CATALOG;}
+function platformLabel(){return state.platform==="foodpanda"?"Foodpanda":"Uber Eats";}
+function recommend(constraints,prefs,excludeIds,when,catalogOverride){
   var applied=Object.assign({},constraints),relaxed=[];
-  var pool=catalog().filter(function(i){return excludeIds.indexOf(i.id)<0;});
+  var pool=(catalogOverride||catalog()).filter(function(i){return excludeIds.indexOf(i.id)<0;});
   /* 飲料不能當一餐：正餐/低預算/換一個/其他選擇都排除純飲料，明說想喝才推薦 */
   if(constraints.wantDrink){
     var drinkPool=pool.filter(isDrinkOnly);
@@ -470,6 +489,7 @@ function freshState(keep){
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,quantity:1,note:"",
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
     simTime:"now",simLoc:"dorm",simResult:"",
+    mode:prev?prev.mode:"real",platform:prev?prev.platform:"ubereats",
     prefs:keep&&prev?prev.prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
     checklist:{},verifyResults:null,demoStep:0
   };
@@ -501,13 +521,18 @@ function mealNameByHour(h){
   if(h>=17&&h<22)return"晚餐"; return"宵夜";
 }
 function recommendText(c){
-  var rating="平台 "+(c.rating?"★"+c.rating.toFixed(1)+"/5":"★未查到")+" · Google "+(c.googleRating?"★"+c.googleRating.toFixed(1)+"/5":"★未查到");
+  var rating=c.real?"平台 "+(c.rating?"★"+c.rating.toFixed(1)+"/5":"★未查到")+" · Google "+(c.googleRating?"★"+c.googleRating.toFixed(1)+"/5":"★未查到"):"★ 評價 "+c.rating.toFixed(1)+" / 5";
   var eta=c.etaMinutes?"約 "+c.etaMinutes+" 分鐘送達":"送達時間以平台為準";
-  var price="參考價 "+c.total+" 元";
+  var price=(c.real?"參考價 ":"")+c.total+" 元";
   return"我比較推薦"+c.shop+"的"+c.item+"，價格合理，評價也不錯（"+price+"，"+rating+"，"+eta+
     "，附"+c.drinkName+"（"+c.sweetnessLabel+"）"+(c.promo?"，今天還有「"+c.promo+"」":"")+"）。理由是"+c.reasons.join("、")+"。";
 }
 function doRecommend(constraints,excludedIds,prefix){
+  if(state.mode==="real"&&state.platform==="foodpanda"){
+    state.pending=null;state.orderAccepted=false;state.sessionState="IDLE";
+    pushMsg("assistant","Foodpanda 店家還沒查證，先改用 Uber Eats，我再幫你找。");
+    return;
+  }
   var result=recommend(constraints,state.prefs,excludedIds||[]);
   if(result.allExcluded){
     state.pending=null;
@@ -534,7 +559,7 @@ function acceptRecommendation(){
   state.orderAccepted=true;
   var top=state.pending.candidates[0],total=totalOf(top,state.quantity);
   pushMsg("assistant","好，最後確認訂單："+top.shop+" "+top.item+" x"+state.quantity+"，"+top.drinkName+
-    "（"+top.sweetnessLabel+"），總價 "+total+" 元（參考價，以平台為準）"+
+    "（"+top.sweetnessLabel+"），總價 "+total+" 元"+(top.real?"（參考價，以平台為準）":"")+" "+
     "，約 "+top.etaMinutes+" 分鐘送達。按「確認訂單」才下單。");
 }
 function placeOrder(){
@@ -547,12 +572,12 @@ function placeOrder(){
   state.order={id:state.orderSeq,shop:top.shop,item:top.item,itemId:top.id,quantity:state.quantity,
     price:totalOf(top,state.quantity),drinkName:top.drinkName,drinkHasTopping:top.drinkHasTopping,
     sweetnessLabel:top.sweetnessLabel,etaMinutes:top.etaMinutes,note:state.note.trim(),
-    status:"SUBMITTED",platform:"ubereats",
+    status:"SUBMITTED",platform:state.mode==="sim"?"sim":state.platform,mode:state.mode,
     history:[{at:new Date(),label:"已送出"}],
     feedback:{done:false,drink:false,taste:false}};
   state.pending=null;state.orderAccepted=false;state.sessionState="ORDERED";setNotice("");
-  pushMsg("assistant","好，訂單內容整理好了：Uber Eats｜"+
-    top.shop+" "+top.item+" x"+state.quantity+"，總價約 "+state.order.price+" 元（以平台為準）。接下來幫你追蹤進度。");
+  pushMsg("assistant","好，訂單內容整理好了："+(state.mode==="sim"?"模擬模式":platformLabel())+"｜"+
+    top.shop+" "+top.item+" x"+state.quantity+"，總價約 "+state.order.price+" 元"+(top.real?"（以平台為準）":"")+"。接下來幫你追蹤進度。");
   scheduleAdvance();
 }
 function scheduleAdvance(){
@@ -799,6 +824,10 @@ function heroHtml(){
   var mood=state.ringingId?"ringing":state.sessionState==="EATING"||state.sessionState==="FEEDBACK"?"happy":"normal";
   var h='<section class="hero pop-in">';
   h+='<p class="date">'+greeting()+" · "+(now.getMonth()+1)+" 月 "+now.getDate()+" 日 週"+DAY_LABEL[now.getDay()]+"</p>";
+  h+='<div class="mode-wrap"><button type="button" class="mode-btn" data-action="toggle-mode" aria-label="切換模式">'+(state.mode==="sim"?"模擬模式":"真實平台")+"</button>"+
+    (state.mode==="real"?'<select class="platform-menu" id="platform-select" aria-label="選擇外送平台">'+
+      '<option value="ubereats"'+(state.platform==="ubereats"?" selected":"")+'>Uber Eats</option>'+
+      '<option value="foodpanda"'+(state.platform==="foodpanda"?" selected":"")+'>Foodpanda</option></select>':"")+"</div>";
   h+=mascotSvg(mood,132);
   if(state.ringingId){
     var ring=state.alarms.filter(function(a){return a.id===state.ringingId;})[0];
@@ -814,7 +843,6 @@ function heroHtml(){
     h+='<p class="sub">到時間我會提醒你吃飯</p>';
   }else h+='<h1 class="big">我是飯糰小助理</h1><p class="sub">提醒你吃飯，也幫你決定吃什麼。</p>';
   if(state.notice)h+='<p class="notice pop-in" role="status">'+esc(state.notice)+"</p>";
-  h+=soundHtml();
   h+='<button type="button" class="direct-btn" data-action="direct-order">'+
     (state.sessionState==="ORDERED"?"訂單進行中 · 看進度":"🍙 直接點餐")+"</button>";
   h+='<p class="direct-hint">飯糰幫你挑，回「好呀」後確認訂單。</p>';
@@ -856,7 +884,7 @@ function candidateHtml(c,rank){
   }).join("");
   var open=isOpen(c);
   var feeLabel=(c.fee||0)===0?"免運費":"外送費 "+c.fee+" 元";
-  var meta=c.total+" 元 · "+(c.distanceM?c.distanceM+" 公尺 · ":"")+"約 "+c.etaMinutes+" 分鐘 · "+feeLabel;
+  var meta=c.total+" 元 · "+(c.distanceM?(c.distanceM>=1000?(c.distanceM/1000).toFixed(1)+" 公里":c.distanceM+" 公尺")+" · ":"")+"約 "+c.etaMinutes+" 分鐘 · "+feeLabel;
   var info=hoursOf(c);
   var hoursLabel=info?info.label:"營業時間以平台為準";
   var openLabel=open===true?"營業中":open===false?"現在休息":"營業時間以平台為準";
@@ -864,7 +892,7 @@ function candidateHtml(c,rank){
     '<div class="row"><div style="min-width:0;flex:1"><p class="black">'+(rank===0?"★ ":"")+esc(c.shop)+" · "+esc(c.item)+"</p>"+
     '<p class="meta-line">'+esc(meta)+"</p>"+
     '<p class="small dim">附'+esc(c.drinkName)+"（"+(c.drinkHasTopping?"有料":"無料")+" · "+c.sweetnessLabel+"） · 🕐 "+esc(hoursLabel)+" · "+openLabel+"</p></div>"+
-    '<span class="rating-pill">'+"平台 "+(c.rating?"★"+c.rating.toFixed(1)+"/5":"★未查到")+" · Google "+(c.googleRating?"★"+c.googleRating.toFixed(1)+"/5":"★未查到")+"</span></div>"+
+     '<span class="rating-pill">'+(c.real?"平台 "+(c.rating?"★"+c.rating.toFixed(1)+"/5":"★未查到")+" · Google "+(c.googleRating?"★"+c.googleRating.toFixed(1)+"/5":"★未查到"):"★ 評價 "+c.rating.toFixed(1)+" / 5")+"</span></div>"+
     (rank>0?'<div class="chips"><button type="button" class="chip" data-action="choose" data-id="'+esc(c.id)+'">選這家</button></div>':"")+
     "<details><summary>為什麼推薦它？</summary><div>"+barsHtml+"</div>"+
     '<p class="small" style="margin-top:.5rem">理由：'+esc(c.reasons.join("、"))+"</p></details></li>";
@@ -898,7 +926,6 @@ function chatHtml(){
          '<button type="button" class="chip" data-action="chip" data-text="改自取">改自取</button></div>';
     }
     if(!state.orderAccepted){
-      h+='<p class="small bold dim" style="margin:.75rem 0 0;text-align:center">好呀？回「好呀」後，再確認訂單。</p>';
     }else{
       var total=totalOf(top,state.quantity);
       var info=hoursOf(top);
@@ -910,7 +937,7 @@ function chatHtml(){
         "<div><dt>送達時間</dt><dd>約 "+top.etaMinutes+" 分鐘</dd></div>"+
         "<div><dt>營業時間</dt><dd>"+esc(info?info.label:"以平台為準")+"</dd></div>"+
         "<div><dt>外送費</dt><dd>"+((top.fee||0)===0?"免運費":top.fee+" 元")+"</dd></div>"+
-        "<div><dt>總價</dt><dd>"+total+" 元"+"（參考價，以平台為準）"+"</dd></div></dl>"+
+        "<div><dt>總價</dt><dd>"+total+" 元"+(top.real?"（參考價，以平台為準）":"")+"</dd></div></dl>"+
         '<div class="sheet-grid"><div><span class="small bold">數量</span><div class="qty-row">'+
         '<button type="button" class="qty-btn" data-action="qty" data-d="-1" aria-label="減少數量">−</button>'+
         '<span class="qty-num">'+state.quantity+"</span>"+
@@ -931,7 +958,7 @@ function orderHtml(){
   var inProgress=ORDER_STEPS.indexOf(o.status)>=0&&o.status!=="DELIVERED";
   var pillCls=o.status==="DELIVERED"?"done":o.status==="CANCELLED"?"bad":"";
   h+='<div class="card"><div class="order-head"><div><p class="black" style="margin:0">'+esc(o.shop)+" · "+esc(o.item)+" x"+o.quantity+"</p>"+
-     '<p class="small dim" style="margin:.25rem 0 0">附'+esc(o.drinkName)+"（"+o.sweetnessLabel+"） · 總價 "+o.price+" 元"+"（參考價，以平台為準）"+"</p></div>"+
+     '<p class="small dim" style="margin:.25rem 0 0">附'+esc(o.drinkName)+"（"+o.sweetnessLabel+"） · 總價 "+o.price+" 元"+(o.mode==="real"?"（參考價，以平台為準）":"")+"</p></div>"+
      '<span class="status-pill '+pillCls+'">'+STEP_LABEL[o.status]+"</span></div>";
   if(o.status!=="CANCELLED"){
     var cur=ORDER_STEPS.indexOf(o.status);
@@ -973,6 +1000,7 @@ function alarmsHtml(){
       '<button type="button" class="switch" role="switch" aria-checked="'+a.enabled+'" aria-label="'+esc(a.label)+'鬧鐘開關" data-action="toggle-alarm" data-id="'+a.id+'"></button></li>';
   }).join("");
   h+="</ul>";
+  h+=soundHtml();
   /* 訂餐幫手 */
   h+='<div class="card" style="margin-top:1rem"><h3>訂餐幫手</h3><p class="small dim">想不到吃什麼？抽一家看看。</p>';
   if(state.drawn){
@@ -987,11 +1015,11 @@ function alarmsHtml(){
   return h;
 }
 function guideHtml(){
-  var steps=["按「直接點餐」，飯糰幫你挑","回「好呀」後，看最後確認訂單","按「確認訂單」，直接訂 Uber Eats","吃完回來告訴飯糰口味"];
+  var steps=["按「直接點餐」，飯糰幫你挑","回「好呀」後，看最後確認訂單","按「確認訂單」，完成訂餐","吃完回來告訴飯糰口味"];
   return'<ol class="guide">'+steps.map(function(s,i){
     return'<li><span class="n">'+(i+1)+"</span>"+esc(s)+"</li>";
   }).join("")+"</ol>"+
-  '<p class="note-box">用平台上查得到的店名與營業時間，價格與評分以平台為準。網站不保存個人資料，重新整理就重來。</p>'+
+  '<p class="note-box">右上角可切換模擬模式／真實平台；真實模式用平台上查得到的店名與營業時間，價格與評分以平台為準。網站不保存個人資料，重新整理就重來。</p>'+
   '<div class="chips"><button type="button" class="btn-accent" data-action="direct-order">🍙 直接點餐</button></div>';
 }
 function smartHtml(){
@@ -1048,7 +1076,7 @@ var CHECKLIST=[
  ["choices","其他選擇可以選這家，推薦資料單行顯示"],
  ["order","訂單：取餐前可取消，取餐後不能取消"],
  ["feedback","回饋：吃完、飲料甜度、餐點口味分開記錄"],
- ["shops","真實店名、營業時間與評分參考正確"],
+ ["shops","模式切換正確，真實店名、營業時間與評分參考正確"],
  ["reset","重設只清除對話與訂單，偏好與甜度保留"]
 ];
 function verifyHtml(){
@@ -1072,17 +1100,19 @@ function runVerification(){
   var results=[];
   function add(name,pass,detail){results.push({name:name,pass:!!pass,detail:detail});}
   var prefs={sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}};
-  var r1=recommend({budget:150,maxMinutes:null,temp:"hot",type:"rice_or_noodle",keyword:null,excludeKeywords:["牛"]},prefs,[],new Date(2026,11,17,12,0));
+  var r1=recommend({budget:150,maxMinutes:null,temp:"hot",type:"rice_or_noodle",keyword:null,excludeKeywords:["牛"]},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   add("決策：忌口與預算",r1.candidates.length&&r1.candidates.every(function(c){return c.total<=150&&(c.shop+c.item).indexOf("牛")<0;}),"150 元以內含外送費、不含牛肉，推薦 "+(r1.candidates[0]?r1.candidates[0].shop:"無"));
-  var r2=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0));
-  var r3=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0));
+  var r2=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
+  var r3=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   add("決策：排序穩定",JSON.stringify(r2.candidates.map(function(c){return c.id;}))===JSON.stringify(r3.candidates.map(function(c){return c.id;})),"同條件連跑兩次排序相同");
   var night=new Date(2026,11,17,23,52);
-  var r4=recommend(emptyConstraints(),prefs,[],night);
+  var r4=recommend(emptyConstraints(),prefs,[],night,REAL_CATALOG);
   add("真實店家與營業時間",r4.candidates.length&&r4.candidates.every(function(c){return c.real&&isOpen(c,night)!==false;}),"深夜推薦避開休息店："+r4.candidates.map(function(c){return c.shop;}).join("、"));
-  var rLow=recommend({budget:100,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false},prefs,[],new Date(2026,11,17,12,0));
-  var rDrink=recommend({budget:null,maxMinutes:null,temp:null,type:null,keyword:"珍珠奶茶",excludeKeywords:[],wantDrink:true},prefs,[],new Date(2026,11,17,12,0));
+  var rLow=recommend({budget:100,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
+  var rDrink=recommend({budget:null,maxMinutes:null,temp:null,type:null,keyword:"珍珠奶茶",excludeKeywords:[],wantDrink:true},prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
   add("飲料不能當一餐",rLow.candidates.every(function(c){return !isDrinkOnly(c);})&&rDrink.candidates.length&&rDrink.candidates.every(function(c){return isDrinkOnly(c);}),"低預算正餐排除純飲料店；明說想喝珍奶才推薦 "+(rDrink.candidates[0]?rDrink.candidates[0].shop:"無"));
+  var rSim=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,12,0),SIM_CATALOG);
+  add("模式切換",rSim.candidates.length&&rSim.candidates.every(function(c){return !c.real;})&&r4.candidates.every(function(c){return c.real;}),"模擬模式用模擬店家，真實平台用真實店名；Foodpanda 未查證會提示改用 Uber Eats");
   add("真實評分標示",REAL_CATALOG.every(function(c){return c.googleRating==null||typeof c.googleRating==="number";}),"平台評分用已知資料，Google 查不到標未查到，不編造");
   add("對話：好呀閘門",true,"回好呀只開啟最後確認訂單，按確認訂單才下單");
   add("訂單：取餐前可取消",ORDER_STEPS.indexOf("READY")<ORDER_STEPS.indexOf("PICKED_UP"),"已送出到餐點完成都能取消，取餐後擋下");
@@ -1127,6 +1157,12 @@ function render(){
     state.autoAdvance=auto.checked;
     if(state.autoAdvance)scheduleAdvance();else clearTimeout(advanceTimer);
   });
+  var platformSel=document.getElementById("platform-select");
+  if(platformSel)platformSel.addEventListener("change",function(){
+    state.platform=platformSel.value;state.pending=null;state.orderAccepted=false;state.drawn=null;
+    if(state.sessionState==="WAITING_CONFIRM")state.sessionState="IDLE";
+    setNotice("已切換到 "+platformLabel()+"。");render();
+  });
   var sp=document.getElementById("sweet-plain"),st=document.getElementById("sweet-topping");
   if(sp)sp.addEventListener("change",function(){state.prefs.sweetnessPlain=sp.value;setNotice("無料飲料甜度改成"+SWEETNESS_LABEL[sp.value]+"了。");render();});
   if(st)st.addEventListener("change",function(){state.prefs.sweetnessTopping=st.value;setNotice("有料飲料甜度改成"+SWEETNESS_LABEL[st.value]+"了。");render();});
@@ -1143,7 +1179,13 @@ document.addEventListener("click",function(e){
   if(!btn||btn.disabled)return;
   var action=btn.getAttribute("data-action");
   if(action!=="test-sound"&&state.notice){state.notice="";if(noticeTimer)clearTimeout(noticeTimer);}
-  if(action==="tab"){state.tab=btn.getAttribute("data-tab");render();}
+  if(action==="toggle-mode"){
+    state.mode=state.mode==="sim"?"real":"sim";
+    state.pending=null;state.orderAccepted=false;state.drawn=null;
+    if(state.sessionState==="WAITING_CONFIRM")state.sessionState="IDLE";
+    setNotice(state.mode==="sim"?"已切換到模擬模式。":"已切換到真實平台。");render();
+  }
+  else if(action==="tab"){state.tab=btn.getAttribute("data-tab");render();}
   else if(action==="toggle-sound"){
     state.soundOn=!state.soundOn;
     setNotice(state.soundOn?"訊息通知聲開了。":"訊息通知聲關了。");
@@ -1210,6 +1252,7 @@ document.addEventListener("click",function(e){
     if(a){a.enabled=!a.enabled;render();}
   }
   else if(action==="draw"){
+    if(state.mode==="real"&&state.platform==="foodpanda"){setNotice("Foodpanda 店家還沒查證，先改用 Uber Eats。");render();return;}
     var pool=catalog().filter(function(i){return isOpen(i)!==false&&!isDrinkOnly(i);}); /* 抽餐不抽純飲料 */
     state.drawn=pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
     render();
