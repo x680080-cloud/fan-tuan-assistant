@@ -632,7 +632,7 @@ function doRecommend(constraints,excludedIds,prefix){
   if(result.askTemp){
     state.pending={candidates:[],relaxed:result.relaxed,constraints:constraints,excludedIds:excludedIds||[],askTemp:true};
     state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
-    pushMsg("assistant","符合的店現在都休息，或沒有你要的冷熱。要不要換個冷熱，我再幫你找？");
+    pushMsg("assistant","符合的店現在都休息，晚點再找。");
     return;
   }
   if(!result.candidates.length){
