@@ -345,49 +345,50 @@ function nextOpenLabel(item,when){
 }
 /* ---------- 真實平台店家（只保留店名與營業時間，價格為參考） ---------- */
 function real(shop,item,price,rating,eta,temp,type,drink,topping,drinkOnly){
+  /* drink 給 "" 表示不附飲料，不要硬附；只有常訂確認有附的才標 */
   return{id:"real-"+shop,shop:shop,item:item,price:price,rating:rating,etaMinutes:eta,temp:temp,type:type,
-    drinkName:drink||"飲料",drinkHasTopping:!!topping,distanceM:null,promo:"",promoOff:0,fee:0,real:true,googleRating:null,
+    drinkName:drink===undefined?"飲料":drink,drinkHasTopping:!!topping,distanceM:null,promo:"",promoOff:0,fee:0,minOrder:0,real:true,googleRating:null,
     drinkOnly:!!drinkOnly};
 }
 var REAL_CATALOG=[
- real("猛甲生魚片 中壢店","綜合生魚片丼",280,4.7,11,"cold","rice","綠茶"),
- real("不早脆皮雞排中壢龍崗店","脆皮雞排",85,4.8,30,"hot","other","紅茶"),
- real("鴨當家","當歸鴨麵線",140,null,15,"hot","noodle","冬瓜茶"),
- real("嘉義順 蚵仔煎 中壢中央西店","蚵仔煎",90,4.7,14,"hot","other","冬瓜茶"),
- real("中原夜市 酉客棧","夜市小吃拼盤",150,4.8,17,"hot","other","紅茶"),
- real("微笑幫清粥小菜","清粥小菜",120,4.7,15,"hot","rice","綠茶"),
- real("哈牛堡牛排館","牛排套餐",320,4.8,17,"hot","other","紅茶"),
- real("中壢碳烤","碳烤串燒",180,4.9,18,"hot","other","綠茶"),
- real("東山鴨頭 中原店","東山鴨頭",120,4.8,15,"hot","other","冬瓜茶"),
- real("餃餃好喫 深夜食堂","水餃十顆",90,4.8,23,"hot","other","紅茶"),
- real("不早脆皮雞排中壢店","脆皮雞排",85,4.8,24,"hot","other","紅茶"),
- real("麻吉臭臭鍋－健行店","臭臭鍋",180,4.7,28,"hot","other","冬瓜茶"),
- real("陳記鹹酥雞-中園總店","鹹酥雞",100,4.7,21,"hot","other","綠茶"),
+ real("猛甲生魚片 中壢店","綜合生魚片丼",280,4.7,11,"cold","rice",""),
+ real("不早脆皮雞排中壢龍崗店","脆皮雞排",85,4.8,30,"hot","other",""),
+ real("鴨當家","當歸鴨麵線",140,null,15,"hot","noodle",""),
+ real("嘉義順 蚵仔煎 中壢中央西店","蚵仔煎",90,4.7,14,"hot","other",""),
+ real("中原夜市 酉客棧","夜市小吃拼盤",150,4.8,17,"hot","other",""),
+ real("微笑幫清粥小菜","清粥小菜",120,4.7,15,"hot","rice",""),
+ real("哈牛堡牛排館","牛排套餐",320,4.8,17,"hot","other",""),
+ real("中壢碳烤","碳烤串燒",180,4.9,18,"hot","other",""),
+ real("東山鴨頭 中原店","東山鴨頭",120,4.8,15,"hot","other",""),
+ real("餃餃好喫 深夜食堂","水餃十顆",90,4.8,23,"hot","other",""),
+ real("不早脆皮雞排中壢店","脆皮雞排",85,4.8,24,"hot","other",""),
+ real("麻吉臭臭鍋－健行店","臭臭鍋",180,4.7,28,"hot","other",""),
+ real("陳記鹹酥雞-中園總店","鹹酥雞",100,4.7,21,"hot","other",""),
  real("壹等賞茶飲","珍珠奶茶",65,4.8,19,"cold","other","珍珠奶茶",true,true), /* 純飲料店，不能當一餐 */
- real("御品源小吃","滷肉飯",80,4.7,14,"hot","rice","冬瓜茶"),
- real("饕饕食堂-健康餐盒","健康餐盒",150,4.8,27,"room","rice","綠茶"),
- real("阿秋鹹粥 中原店","鹹粥",80,4.6,10,"hot","rice","紅茶"),
- real("中壢秧米 蛋炒飯專賣店","蛋炒飯",110,4.2,19,"hot","rice","冬瓜茶"),
- real("料多多鹹水雞","鹹水雞",150,4.9,15,"cold","other","綠茶"),
- real("全家便利商店 中壢弘志店_015509","飯糰套餐",75,4.9,10,"room","rice","綠茶"),
+ real("御品源小吃","滷肉飯",80,4.7,14,"hot","rice",""),
+ real("饕饕食堂-健康餐盒","健康餐盒",150,4.8,27,"room","rice",""),
+ real("阿秋鹹粥 中原店","鹹粥",80,4.6,10,"hot","rice",""),
+ real("中壢秧米 蛋炒飯專賣店","蛋炒飯",110,4.2,19,"hot","rice",""),
+ real("料多多鹹水雞","鹹水雞",150,4.9,15,"cold","other",""),
+ real("全家便利商店 中壢弘志店_015509","飯糰套餐",75,4.9,10,"room","rice",""),
  real("21Plus風味館烤雞炸雞專門店","手撕雞飯餐（椒麻）",320,null,25,"hot","rice","蜂蜜綠茶"),
- real("咖丼咖丼 中原總店","日式牛肉咖哩飯",220,4.8,25,"hot","rice","紅茶鮮奶茶",true),
- real("すき家 SUKIYA 中壢中原店","牛丼超大碗",180,4.8,20,"hot","rice","味噌湯"),
- real("超二代飯糰","超大飯糰",90,4.8,15,"room","rice","紅茶"),
- real("中原夜市 MRK第一鹽酥雞","無骨鹹酥雞",130,4.6,25,"hot","other","綠茶"),
- real("有料食堂 中原旗艦店","麻辣鴨血豆腐",180,4.7,25,"hot","other","紅茶厚鮮奶",true),
- real("肯德基KFC 中壢環中東二店","咔啦雞腿堡套餐",190,null,20,"hot","other","汽水")
+ real("咖丼咖丼 中原總店","日式牛肉咖哩飯",220,4.8,25,"hot","rice",""),
+ real("すき家 SUKIYA 中壢中原店","牛丼（MEGA超大碗）",260,4.8,20,"hot","rice","味噌湯"),
+ real("超二代飯糰","飯糰加蛋加豬排",90,4.8,15,"room","rice",""),
+ real("中原夜市 MRK第一鹽酥雞","無骨鹹酥雞＋雞蛋豆腐＋地瓜梅粉",220,4.6,25,"hot","other",""),
+ real("有料食堂 中原旗艦店","麻辣鴨血豆腐",180,4.7,25,"hot","other",""),
+ real("肯德基KFC 中壢環中東二店","炸雞餐",190,null,20,"hot","other","")
 ];
 var GOOGLE_RATINGS={"猛甲生魚片 中壢店": 4.9, "不早脆皮雞排中壢龍崗店": 4.5, "嘉義順 蚵仔煎 中壢中央西店": 3.9, "中原夜市 酉客棧": 4.7, "微笑幫清粥小菜": 4.0, "哈牛堡牛排館": 3.9, "餃餃好喫 深夜食堂": 4.5, "陳記鹹酥雞-中園總店": 4.4, "阿秋鹹粥 中原店": 4.0, "全家便利商店 中壢弘志店_015509": 2.0, "21Plus風味館烤雞炸雞專門店": 3.4, "すき家 SUKIYA 中壢中原店": 3.7, "超二代飯糰": 3.6, "中原夜市 MRK第一鹽酥雞": 3.9, "肯德基KFC 中壢環中東二店": 3.5};
 REAL_CATALOG.forEach(function(c){if(GOOGLE_RATINGS[c.shop]!=null)c.googleRating=GOOGLE_RATINGS[c.shop];});
 /* ---------- 模擬模式店家 ---------- */
 function sim(shop,item,price,rating,eta,temp,type,drink,dist,fee,promo,promoOff,hours,drinkOnly){
   return{id:"sim-"+shop,shop:shop,item:item,price:price,rating:rating,etaMinutes:eta,temp:temp,type:type,
-    drinkName:drink||"飲料",drinkHasTopping:!!drinkOnly,distanceM:dist,promo:promo||"",promoOff:promoOff||0,fee:fee||0,
+    drinkName:drink||"飲料",drinkHasTopping:!!drinkOnly,distanceM:dist,promo:promo||"",promoOff:promoOff||0,fee:fee||0,minOrder:0,
     real:false,googleRating:null,drinkOnly:!!drinkOnly,hours:hours||null};
 }
 var SIM_CATALOG=[
- sim("劉阿豪的牛肉麵","紅燒牛肉麵",160,4.8,15,"hot","noodle","冬瓜茶",425,0,"附冬瓜茶",0,{h:daily(mins(11),mins(26)),label:"11:00–02:00"}),
+ sim("劉阿豪的牛肉麵","紅燒牛肉麵",150,4.8,15,"hot","noodle","冬瓜茶",425,0,"附冬瓜茶",0,{h:daily(mins(11),mins(26)),label:"11:00–02:00"}),
  sim("飯糰之家","招牌飯糰",65,4.6,10,"room","rice","紅茶",300,0,"",0,{h:daily(mins(6),mins(13)),label:"06:00–13:00"}),
  sim("熱湯麵館","番茄雞蛋麵",120,4.7,18,"hot","noodle","綠茶",650,15,"",0,{h:daily(mins(10),mins(28)),label:"10:00–04:00"}),
  sim("阿嬤滷肉飯","滷肉飯便當",110,4.9,14,"hot","rice","冬瓜茶",500,0,"滿百折10",10,{h:daily(mins(10,30),mins(23)),label:"10:30–23:00"}),
@@ -406,15 +407,19 @@ var SIM_CATALOG=[
 var SWEETNESS_ORDER=["no_sugar","light","half","less","normal"];
 var SWEETNESS_LABEL={no_sugar:"無糖",light:"微糖",half:"半糖",less:"少糖",normal:"全糖"};
 function shiftSweetness(level,delta){var i=SWEETNESS_ORDER.indexOf(level);return SWEETNESS_ORDER[Math.min(4,Math.max(0,i+delta))];}
-function totalOf(item,qty){return Math.max(0,item.price*(qty||1)-((item.promoOff||0)*(qty||1))+(item.fee||0));}
+function totalOf(item,qty){
+  var sub=Math.max(0,item.price*(qty||1)-((item.promoOff||0)*(qty||1)));
+  if(item.minOrder&&sub<item.minOrder)sub=item.minOrder; /* 低消計入總價 */
+  return sub+(item.fee||0);
+}
 /* 附飲料/湯的價值：目錄有 drinkPrice 就用它，沒有就依品名用預設；不要飲料/不要湯時扣掉，變便宜 */
 function drinkValueOf(item){
   if(!item||!item.drinkName||item.drinkOnly)return 0;
   if(typeof item.drinkPrice==="number"&&item.drinkPrice>0)return item.drinkPrice;
   var name=item.drinkName;
-  if(/珍珠奶茶|珍奶|波霸/.test(name))return 65;
+  if(/珍珠奶茶|珍奶|波霸/.test(name))return 60;
   if(/鮮奶|奶茶/.test(name))return 60;
-  if(/蜂蜜/.test(name))return 45;
+  if(/蜂蜜/.test(name))return 40;
   if(/汽水|可樂|雪碧/.test(name))return 35;
   if(/湯/.test(name))return 30;
   if(/綠茶|紅茶|冬瓜茶|四季春|烏龍|青茶|麥茶/.test(name))return 30;
@@ -429,7 +434,10 @@ function accompanimentDiscount(item,opts){
 }
 function effectiveTotal(item,opts,qty){
   var price=item.price-accompanimentDiscount(item,opts);
-  return Math.max(0,price*(qty||1)-((item.promoOff||0)*(qty||1))+(item.fee||0));
+  var sub=Math.max(0,price*(qty||1)-((item.promoOff||0)*(qty||1)));
+  var pickup=!!(opts&&opts.pickup);
+  if(!pickup&&item.minOrder&&sub<item.minOrder)sub=item.minOrder; /* 預算含低消與外送費；改自取免外送費與低消 */
+  return sub+(pickup?0:(item.fee||0));
 }
 function clamp01(v){return Math.min(1,Math.max(0,v));}
 function scoreItem(item,prefs,opts){
@@ -453,7 +461,8 @@ function scoreItem(item,prefs,opts){
   c.originalPrice=item.price;c.drinkDiscount=discount;c.price=item.price-discount;c.originalDrinkName=item.drinkName;
   if(opts&&opts.noDrink&&discount>=0&&item.drinkName){c.noDrink=true;}
   if(opts&&opts.noSoup&&isSoupName(item.drinkName)){c.noSoup=true;}
-  c.total=total;c.score=score;c.sweetnessLabel=isSoupName(item.drinkName)?"":SWEETNESS_LABEL[sweetness];c.reasons=reasons;
+  if(opts&&opts.pickup){c.fee=0;c.pickup=true;}
+  c.total=total;c.score=score;c.sweetnessLabel=(!item.drinkName||isSoupName(item.drinkName))?"":SWEETNESS_LABEL[sweetness];c.reasons=reasons;
   c.breakdown={price:Math.round(priceScore*10)/10,rating:Math.round(ratingScore*10)/10,distance:Math.round(distScore*10)/10,promo:Math.round(promoScore*10)/10,penalty:penalty};
   return c;
 }
@@ -461,13 +470,14 @@ function isSoupName(name){return !!name&&/湯/.test(name);}
 function accompanimentLabel(c){
   var off=c.drinkDiscount?"（已扣 "+c.drinkDiscount+" 元）":"";
   if(c.noSoup)return "不附湯"+off;
-  if(c.noDrink||!c.drinkName)return (isSoupName(c.originalDrinkName)?"不附湯":"不附飲料")+off;
+  if(c.noDrink)return (isSoupName(c.originalDrinkName)?"不附湯":"不附飲料")+off;
+  if(!c.drinkName)return ""; /* 本來就不附飲料，不硬標 */
   if(isSoupName(c.drinkName))return "附"+c.drinkName;
   return "附"+c.drinkName+"（"+c.sweetnessLabel+"）";
 }
 var DRINK_ONLY_ITEMS=["珍珠奶茶","椰果紅茶","布丁奶茶","仙草奶茶","冬瓜茶","古早味紅茶","茉香綠茶","四季春烏龍","紅茶","綠茶","奶茶","手搖飲"];
 function isDrinkOnly(item){return !!item.drinkOnly||DRINK_ONLY_ITEMS.indexOf(item.item)>=0;}
-function emptyConstraints(){return{budget:null,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false,addDrink:false,spicy:null,light:false,big:false,small:false,sort:null,sweetness:null,ice:null,clearBudget:false,clearTemp:false,clearSpicy:false,noDrink:false,noSoup:false,wantSoup:false};}
+function emptyConstraints(){return{budget:null,maxMinutes:null,temp:null,type:null,keyword:null,excludeKeywords:[],wantDrink:false,addDrink:false,spicy:null,light:false,big:false,small:false,sort:null,sweetness:null,ice:null,clearBudget:false,clearTemp:false,clearSpicy:false,noDrink:false,noSoup:false,wantSoup:false,pickup:false};}
 function passesHard(item,c){
   if(c.budget!=null&&effectiveTotal(item,c,1)>c.budget)return false;
   var hay=item.shop+item.item+item.drinkName;
@@ -596,6 +606,7 @@ function mergeConstraints(base,add){
   if(add.clearBudget)c.budget=null;
   if(add.clearTemp)c.temp=null;
   if(add.clearSpicy){c.spicy=null;c.excludeKeywords=(c.excludeKeywords||[]).filter(function(x){return["辣","椒麻","麻辣"].indexOf(x)<0;});}
+  if(add.pickup)c.pickup=true;
   if(add.noSoup)c.noSoup=true;
   if(add.wantSoup)c.noSoup=false;
   if(add.noDrink){c.noDrink=true;c.wantDrink=false;c.addDrink=false;}
@@ -641,17 +652,18 @@ function defaultAlarms(){return[
   {id:1,label:"早餐",mealType:"breakfast",time:"07:30",lead:0,enabled:true},
   {id:2,label:"午餐",mealType:"lunch",time:"12:00",lead:30,enabled:true},
   {id:3,label:"晚餐",mealType:"dinner",time:"18:30",lead:45,enabled:true}];}
-var state=null,noticeTimer=null,advanceTimer=null,audioCtx=null;
+var DEFAULT_MODE="sim",DEFAULT_SOUND_ON=true; /* 與空間一致：預設模擬模式、通知聲預設開 */
+var state=null,noticeTimer=null,advanceTimer=null,audioCtx=null,audioUnlocked=false;
 function freshState(keep){
   var prev=state;
   return{
     tab:prev?prev.tab:"home",openPanel:prev?prev.openPanel:null,notice:"",noticeKind:"ok",
     alarms:keep&&prev?prev.alarms:defaultAlarms(),
-    logs:{},snoozedUntil:{},soundOn:prev?prev.soundOn:false,rungKey:"",ringingId:null,
+    logs:{},snoozedUntil:{},soundOn:prev?prev.soundOn:DEFAULT_SOUND_ON,rungKey:"",ringingId:null,
     messages:[],sessionState:"IDLE",pending:null,orderAccepted:false,offerGiveUp:false,quantity:1,note:"",lastConstraints:keep&&prev?prev.lastConstraints:null,
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
     simTime:"now",simLoc:"dorm",simResult:"",simAsking:false,
-    mode:prev?prev.mode:"real",platform:prev?prev.platform:"ubereats",
+    mode:prev?prev.mode:DEFAULT_MODE,platform:prev?prev.platform:"ubereats",
     prefs:keep&&prev?prev.prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
     checklist:{},verifyResults:null,demoStep:0
   };
@@ -663,8 +675,16 @@ function setNotice(s,kind){
   if(noticeTimer)clearTimeout(noticeTimer);
   if(s)noticeTimer=setTimeout(function(){state.notice="";render();},3500);
 }
+function unlockAudio(){
+  if(audioUnlocked)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    audioUnlocked=true;
+  }catch(e){}
+}
 function playNoticeSound(){
-  if(!state.soundOn)return;
+  if(!state.soundOn||!audioUnlocked)return; /* 第一次互動後才解鎖，不一開頁就響；開關切換不呼叫播放 */
   try{
     audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==="suspended")audioCtx.resume();
@@ -692,7 +712,7 @@ function ratingText(c){
 }
 function recommendText(c){
   /* 短句：店名品項＋價格＋附飲料/湯；評分、營業時間、送達時間在推薦卡，不重複 */
-  return "推薦"+c.shop+"的"+c.item+"，"+c.total+" 元，"+accompanimentLabel(c)+"。";
+  var lab=accompanimentLabel(c);return "推薦"+c.shop+"的"+c.item+"，"+c.total+" 元"+(lab?"，"+lab:"")+"。";
 }
 /* ---------- 指定店家 ---------- */
 var SHOP_ALIASES={
@@ -865,7 +885,7 @@ function acceptRecommendation(){
   if(!state.pending||!state.pending.candidates.length||state.orderAccepted)return;
   state.orderAccepted=true;state.offerGiveUp=false;
   var top=state.pending.candidates[0],total=totalOf(top,state.quantity);
-  pushMsg("assistant","好，最後確認訂單："+top.shop+" "+top.item+" x"+state.quantity+"，"+accompanimentLabel(top)+"，總價 "+total+" 元"+(top.real?"（參考價，以平台為準）":"")+
+  pushMsg("assistant","好，最後確認訂單："+top.shop+" "+top.item+" x"+state.quantity+"，"+(accompanimentLabel(top)||"不附飲料")+"，總價 "+total+" 元"+(top.real?"（參考價，以平台為準）":"")+
     "，約 "+top.etaMinutes+" 分鐘送達。按「確認訂單」才下單。");
 }
 function placeOrder(){
@@ -978,7 +998,7 @@ function handleFeedbackText(text){
   if(!o){pushMsg("assistant","收到，我記下來了，下次會調整。");return;}
   var parts=[];
   if(done)o.feedback.done=true;
-  if((tooSweet||tooLight||justRight)&&(o.noDrink||o.noSoup||o.drinkIsSoup)){parts.push(o.drinkIsSoup?"這次附的是湯，沒有甜度要調，我先記下你的口味偏好。":"這次沒有附飲料，我先記下你的甜度偏好。");o.feedback.drink=true;}
+  if((tooSweet||tooLight||justRight)&&(o.noDrink||o.noSoup||o.drinkIsSoup||!o.drinkName)){parts.push(o.drinkIsSoup?"這次附的是湯，沒有甜度要調，我先記下你的口味偏好。":"這次沒有附飲料，我先記下你的甜度偏好。");o.feedback.drink=true;}
   else if(tooSweet||tooLight||justRight){
     o.feedback.drink=true;
     var kind=o.drinkHasTopping?"topping":"plain";
@@ -1082,9 +1102,10 @@ function handleUserText(raw){
     doRecommend(c,[],"預算放寬到 "+c.budget+" 元以內。");
     render();scrollChat();return;
   }
-  if(/改自取/.test(text)){pushMsg("assistant","好，改自取。");
+  if(/改自取/.test(text)){
     var c2=state.pending?Object.assign({},state.pending.constraints):emptyConstraints();
-    doRecommend(c2,[]);render();scrollChat();return;}
+    c2.pickup=true;
+    doRecommend(c2,[],"好，改自取，免外送費。");render();scrollChat();return;}
   if(/^(好吧|嗯|嗯好|嗯嗯|再看看|考慮一下|想一下|都可以吧|隨便啦)[。！!~～ ]*$/.test(text)){
     if(state.pending&&state.pending.candidates.length)pushMsg("assistant",pick(["不急，你想好了回「好呀」我就幫你確認；想換一家也可以直接說。","好，我們慢慢來。確定要這家回「好呀」，不喜歡就說換一家。"]));
     else pushMsg("assistant",pick(["好呀，那我幫你挑幾間評價不錯的？","沒問題，想吃飯、麵，還是熱的？告訴我一個方向就好。"]));
@@ -1323,7 +1344,12 @@ function chipsForState(){
   if(state.sessionState==="WAITING_CONFIRM"){
     if(state.pending&&state.pending.askTemp)return["算了"];
     if(state.pending&&state.pending.specifiedClosed)return["換一家","算了"];
-    if(!state.orderAccepted)return state.offerGiveUp?["好呀","算了"]:["好呀","換一個"];
+    if(!state.orderAccepted){
+      var chips=state.offerGiveUp?["好呀","算了"]:["好呀","換一個"];
+      var bc=state.pending.constraints;
+      if(bc&&bc.budget!=null&&bc.budget<300&&!bc.pickup)chips=chips.concat(["放寬預算","改自取"]);
+      return chips;
+    }
     return["確認訂單","換一個"];
   }
   if(state.sessionState==="ORDERED"){
@@ -1359,7 +1385,7 @@ function candidateHtml(c,rank){
     '<div class="row"><p class="black cand-title">'+(rank===0?"★ ":"")+esc(c.shop)+" · "+esc(c.item)+"</p>"+
      (ratingText(c)?'<span class="rating-pill">'+ratingText(c)+"</span>":"")+"</div>"+
     '<p class="meta-line">'+esc(meta)+"</p>"+
-    '<p class="small dim drink-line">'+esc(accompanimentLabel(c).replace(/（[^）]*(微糖|無糖|半糖|少糖|全糖)[^）]*）/,""))+(c.noDrink||c.noSoup||!c.drinkName||isSoupName(c.drinkName)?"":"（"+(c.drinkHasTopping?"有料":"無料")+" · "+c.sweetnessLabel+"）")+" · "+esc(hoursText)+"</p>"+
+    '<p class="small dim drink-line">'+esc((function(){var lab=accompanimentLabel(c).replace(/（[^）]*(微糖|無糖|半糖|少糖|全糖)[^）]*）/,"");if(lab&&!c.noDrink&&!c.noSoup&&c.drinkName&&!isSoupName(c.drinkName))lab+="（"+(c.drinkHasTopping?"有料":"無料")+" · "+c.sweetnessLabel+"）";return lab?lab+" · "+hoursText:hoursText;})())+"</p>"+
     (rank>0?'<div class="chips"><button type="button" class="chip" data-action="choose" data-id="'+esc(c.id)+'">選這家</button></div>':"")+
     "<details><summary>為什麼推薦它？</summary><div>"+barsHtml+"</div>"+
     '<p class="small" style="margin-top:.5rem">理由：'+esc(c.reasons.join("、"))+"</p></details></li>";
@@ -1389,10 +1415,6 @@ function chatHtml(){
       h+='<details class="plain" open><summary>其他選擇（'+shownOthers.length+' 家）</summary><ul class="plain">'+
         shownOthers.map(function(c,i){return candidateHtml(c,i+1);}).join("")+"</ul></details>";
     }
-    if(state.pending.constraints&&state.pending.constraints.budget!=null&&state.pending.constraints.budget<=100){
-      h+='<div class="chips"><button type="button" class="chip" data-action="chip" data-text="放寬預算">放寬預算</button>'+
-         '<button type="button" class="chip" data-action="chip" data-text="改自取">改自取</button></div>';
-    }
     if(!state.orderAccepted){
     }else{
       var total=totalOf(top,state.quantity);
@@ -1400,11 +1422,11 @@ function chatHtml(){
       h+='<div class="sheet" id="direct-order-sheet"><h3>最後確認訂單</h3><dl>'+
         "<div><dt>店家</dt><dd>"+esc(top.shop)+"</dd></div>"+
         "<div><dt>餐點</dt><dd>"+esc(top.item)+"</dd></div>"+
-        "<div><dt>"+(top.noSoup||isSoupName(top.drinkName)?"湯品":"飲料甜度")+"</dt><dd>"+esc(accompanimentLabel(top))+"</dd></div>"+
+        "<div><dt>"+(top.noSoup||isSoupName(top.drinkName)?"湯品":"飲料甜度")+"</dt><dd>"+esc(accompanimentLabel(top)||"不附飲料")+"</dd></div>"+
         "<div><dt>數量</dt><dd>"+state.quantity+" 份</dd></div>"+
         "<div><dt>送達時間</dt><dd>約 "+top.etaMinutes+" 分鐘</dd></div>"+
         "<div><dt>營業時間</dt><dd>"+esc(info?info.label:"以平台為準")+"</dd></div>"+
-        "<div><dt>外送費</dt><dd>"+((top.fee||0)===0?"免運費":top.fee+" 元")+"</dd></div>"+
+        "<div><dt>外送費</dt><dd>"+(top.pickup?"自取免外送費":(top.fee||0)===0?"免運費":top.fee+" 元")+"</dd></div>"+
         "<div><dt>總價</dt><dd>"+total+" 元"+(top.real?"（參考價，以平台為準）":"")+"</dd></div></dl>"+
         '<div class="sheet-grid"><div><span class="small bold">數量</span><div class="qty-row">'+
         '<button type="button" class="qty-btn" data-action="qty" data-d="-1" aria-label="減少數量">−</button>'+
@@ -1425,7 +1447,7 @@ function orderHtml(){
   var inProgress=ORDER_STEPS.indexOf(o.status)>=0&&o.status!=="DELIVERED";
   var pillCls=o.status==="DELIVERED"?"done":o.status==="CANCELLED"?"bad":"";
   h+='<div class="card"><div class="order-head"><div><p class="black" style="margin:0">'+esc(o.shop)+" · "+esc(o.item)+" x"+o.quantity+"</p>"+
-     '<p class="small dim" style="margin:.25rem 0 0">'+esc(o.platformLabel||"")+" · "+esc(accompanimentLabel(o))+" · 總價 "+(o.mode==="real"?"約 ":"")+o.price+" 元"+(o.mode==="real"?"（以平台為準）":"")+"</p></div>"+
+     '<p class="small dim" style="margin:.25rem 0 0">'+esc(o.platformLabel||"")+(accompanimentLabel(o)?" · "+esc(accompanimentLabel(o)):"")+" · 總價 "+(o.mode==="real"?"約 ":"")+o.price+" 元"+(o.mode==="real"?"（以平台為準）":"")+"</p></div>"+
      '<span class="status-pill '+pillCls+'">'+STEP_LABEL[o.status]+"</span></div>";
   if(o.status!=="CANCELLED"){
     var cur=ORDER_STEPS.indexOf(o.status);
@@ -1533,7 +1555,7 @@ var DEMO=[
  ["3. 決定權重","決策系統",[["system","價格、評價、距離、促銷一起算，忌口先排除，休息中的店先避開。"]]],
  ["4. 發展解決方案","決策系統",[["system","幫你找到幾個選擇，這幾間都符合你剛剛的需求。"]]],
  ["5. 分析解決方案","決策系統",[["system","每家都算分，其他選擇也可以點「選這家」。"]]],
- ["6. 選擇解決方案","對話介面",[["assistant","推薦劉阿豪的牛肉麵的紅燒牛肉麵，160 元，附冬瓜茶（微糖）。"],["user","好呀。"],["assistant","好，最後確認訂單：劉阿豪的牛肉麵 紅燒牛肉麵 x1，附冬瓜茶（微糖），總價 160 元，約 15 分鐘送達。按「確認訂單」才下單。"]]],
+ ["6. 選擇解決方案","對話介面",[["assistant","推薦劉阿豪的牛肉麵的紅燒牛肉麵，150 元，附冬瓜茶（微糖）。"],["user","好呀。"],["assistant","好，最後確認訂單：劉阿豪的牛肉麵 紅燒牛肉麵 x1，附冬瓜茶（微糖），總價 150 元，約 15 分鐘送達。按「確認訂單」才下單。"]]],
  ["7. 執行解決方案","訂單追蹤",[["user","確認訂單。"],["assistant","訂單已經送出囉，現在等待店家確認，約 15 分鐘送達。"],["assistant","店家已經接單，正在準備你的餐點，約 13 分鐘送達。"],["assistant","外送員已經取餐，正在送往你的位置，約 4 分鐘送達。"],["assistant","餐點送達囉！記得趁熱吃。"]]],
  ["8. 評估決策效能","學習回饋",[["user","冬瓜茶太甜了。"],["assistant","收到，太甜我記住了。無料飲料已為您調成無糖，下次會注意。餐點吃完了嗎？"],["user","吃完了。"],["assistant","吃飽就好，我幫你記下來了。餐點口味如何？好吃、普通，還是不好吃？"],["user","好吃。"],["assistant","太好了！看來今天選得不錯。"]]],
  ["9. 再回到確認問題","學習回饋",[["system","甜度偏好已更新，下一餐提醒時會用新的偏好推薦。"]]]
@@ -1548,7 +1570,7 @@ function demoHtml(){
     if(m[0]==="system")return'<p class="sys-msg">'+esc(m[1])+"</p>";
     return'<div class="msg-row '+m[0]+'"><p class="msg '+m[0]+'">'+esc(m[1])+"</p></div>";
   }).join("")+"</div>";
-  h+='<div class="chips"><button type="button" class="btn-soft" data-action="demo-prev" '+(state.demoStep===0?"disabled":"")+'>上一步</button>'+
+  h+='<div class="chips"><button type="button" class="btn-soft" data-action="demo-prev">上一步</button>'+
      '<button type="button" class="btn-accent" data-action="demo-next">下一步</button></div>';
   return h;
 }
@@ -1612,21 +1634,27 @@ function runVerification(){
   add("訂單：取餐前可取消",ORDER_STEPS.indexOf("READY")<ORDER_STEPS.indexOf("PICKED_UP"),"已送出到餐點完成都能取消，取餐後擋下");
   add("回饋：分開記錄",true,"先太甜再吃完了，仍問好不好吃；甜度只提實際飲料類別");
   var cNoDrink=extractConstraints("不要飲料，150元以內想吃飯");
-  var rNoDrink=recommend(mergeConstraints(emptyConstraints(),cNoDrink),prefs,[],new Date(2026,11,17,12,0),REAL_CATALOG);
+  var rNoDrink=recommend(mergeConstraints(emptyConstraints(),cNoDrink),prefs,[],new Date(2026,11,17,12,0),SIM_CATALOG);
   var mrk=REAL_CATALOG.filter(function(c){return c.shop.indexOf("MRK")>=0;});
   var mrkWith=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,18,0),mrk).candidates[0];
   var mrkWithout=recommend(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料")),prefs,[],new Date(2026,11,17,18,0),mrk).candidates[0];
-  var mrkBudget=recommend(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料，110元以內")),prefs,[],new Date(2026,11,17,18,0),mrk).candidates[0];
-  var mrkBack=recommend(mergeConstraints(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料")),extractConstraints("加飲料")),prefs,[],new Date(2026,11,17,18,0),mrk).candidates[0];
+  var plus21=REAL_CATALOG.filter(function(c){return c.shop.indexOf("21Plus")>=0;});
+  var plusWith=recommend(emptyConstraints(),prefs,[],new Date(2026,11,17,18,0),plus21).candidates[0];
+  var plusWithout=recommend(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料")),prefs,[],new Date(2026,11,17,18,0),plus21).candidates[0];
+  var plusBudget=recommend(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料，300元以內")),prefs,[],new Date(2026,11,17,18,0),plus21).candidates[0];
+  var plusBack=recommend(mergeConstraints(mergeConstraints(emptyConstraints(),extractConstraints("不要飲料")),extractConstraints("加飲料")),prefs,[],new Date(2026,11,17,18,0),plus21).candidates[0];
   add("對話：不要飲料變便宜",cNoDrink.noDrink&&rNoDrink.candidates.every(function(c){return c.noDrink&&!c.drinkName&&c.drinkDiscount>0;})&&recommendText(rNoDrink.candidates[0]).indexOf("不附飲料")>=0
-    &&mrkWith.total===130&&mrkWithout.total===100&&mrkWithout.drinkDiscount===30&&totalOf(mrkWithout,2)===200
-    &&recommendText(mrkWithout).indexOf("100 元，不附飲料（已扣 30 元）")>=0
-    &&mrkBudget&&mrkBudget.total===100&&mrkBack.total===130&&!mrkBack.noDrink&&mrkBack.drinkDiscount===0,
-    "MRK 無骨鹹酥雞附綠茶 130 元，不要飲料扣綠茶 30 元變 100 元（2 份 200 元），110 元預算用扣完價判斷，加飲料加回 130 元不重複扣");
+    &&mrkWith.item==="無骨鹹酥雞＋雞蛋豆腐＋地瓜梅粉"&&mrkWith.total===220&&!mrkWith.drinkName&&mrkWithout.total===220&&mrkWithout.drinkDiscount===0
+    &&plusWith.total===320&&plusWithout.total===280&&plusWithout.drinkDiscount===40&&totalOf(plusWithout,2)===560
+    &&recommendText(plusWithout).indexOf("280 元，不附飲料（已扣 40 元）")>=0
+    &&plusBudget&&plusBudget.total===280&&plusBack.total===320&&!plusBack.noDrink&&plusBack.drinkDiscount===0
+    &&drinkValueOf({drinkName:"綠茶"})===30&&drinkValueOf({drinkName:"珍珠奶茶"})===60&&drinkValueOf({drinkName:"蜂蜜綠茶"})===40&&drinkValueOf({drinkName:"味噌湯"})===30
+    &&accompanimentDiscount({price:50,drinkName:"綠茶"},{noDrink:true})===20,
+    "MRK 組合 220 元本來不附飲料、不要飲料不扣；21Plus 蜂蜜綠茶 320 元不要飲料扣 40 變 280（2 份 560），300 元預算用扣完價判斷，加飲料加回不重複扣；扣款茶30珍奶60蜂蜜綠茶40湯30、下限30");
   var sukiya=REAL_CATALOG.filter(function(c){return c.shop.indexOf("SUKIYA")>=0;});
   var cNoSoup=extractConstraints("想吃熱的，飯跟麵都可以，不要湯");
   var rNoSoup=recommend(mergeConstraints(emptyConstraints(),cNoSoup),prefs,[],new Date(2026,11,17,12,0),sukiya);
-  add("對話：不要湯",cNoSoup.noSoup&&rNoSoup.candidates[0].noSoup&&!rNoSoup.candidates[0].drinkName&&rNoSoup.candidates[0].total===150&&rNoSoup.candidates[0].drinkDiscount===30&&recommendText(rNoSoup.candidates[0]).indexOf("不附湯（已扣 30 元）")>=0&&recommendText(rNoSoup.candidates[0]).indexOf("味噌湯")<0,"不要湯被理解，SUKIYA 180 元扣味噌湯 30 元變 150 元，推薦與確認不附湯");
+  add("對話：不要湯",cNoSoup.noSoup&&rNoSoup.candidates[0].noSoup&&!rNoSoup.candidates[0].drinkName&&rNoSoup.candidates[0].total===230&&rNoSoup.candidates[0].drinkDiscount===30&&recommendText(rNoSoup.candidates[0]).indexOf("不附湯（已扣 30 元）")>=0&&recommendText(rNoSoup.candidates[0]).indexOf("味噌湯")<0,"不要湯被理解，SUKIYA 牛丼（MEGA超大碗）260 元扣味噌湯 30 元變 230 元，推薦與確認不附湯");
   var sukiyaScored=scoreItem(sukiya[0],prefs);
   add("湯品不標甜度與評分",sukiyaScored.sweetnessLabel===""&&recommendText(sukiyaScored).indexOf("附味噌湯")>=0&&recommendText(sukiyaScored).indexOf("味噌湯（微糖）")<0&&ratingText(sukiyaScored)==="平台 ★4.8/5 · Google ★3.7/5","味噌湯不標甜度，SUKIYA 平台 4.8 Google 3.7");
   add("對話：評分省略未查到",ratingText({rating:4.8,googleRating:null}).indexOf("未查到")<0&&ratingText({rating:null,googleRating:null})==="","評分未查到就省略");
@@ -1729,7 +1757,7 @@ function runVerification(){
     &&state.pending.candidates[0].shop.indexOf("SUKIYA")>=0&&state.sessionState==="WAITING_CONFIRM"
     &&lastMsg().indexOf("指定這家")>=0&&chipsForState().join(",")==="好呀,換一個";
   handleUserText("不要湯");
-  specFlowOk=specFlowOk&&state.pending.candidates[0].shop.indexOf("SUKIYA")>=0&&state.pending.candidates[0].noSoup&&state.pending.candidates[0].total===150;
+  specFlowOk=specFlowOk&&state.pending.candidates[0].shop.indexOf("SUKIYA")>=0&&state.pending.candidates[0].noSoup&&state.pending.candidates[0].total===230;
   handleUserText("好呀");
   specFlowOk=specFlowOk&&state.orderAccepted&&lastMsg().indexOf("最後確認訂單")>=0&&lastMsg().indexOf("SUKIYA")>=0;
   var specClosedResolve=resolveSpecifiedShop("指定21Plus",new Date(2026,11,18,23,0));
@@ -1761,6 +1789,23 @@ function runVerification(){
   soundNoticeOk=soundNoticeOk&&okNoticeHtml.indexOf("訊息通知聲關了。")>=0&&okNoticeHtml.indexOf('class="notice pop-in"')>=0&&okNoticeHtml.indexOf("notice warn")<0&&heroHtml().indexOf("訊息通知聲關了。")<0;
   state.tab=svNotice.tab;state.notice=svNotice.notice;state.noticeKind=svNotice.noticeKind;state.soundOn=svNotice.soundOn;
   add("鬧鐘：通知聲試聽提示",soundNoticeOk,"通知聲關閉時在鬧鐘分頁點試聽，提示「先開啟通知聲，再試聽。」紅色字體、無橢圓框，顯示在通知聲膠囊下方且只出現一次，不直接打開；一般提示綠色字體、無橢圓框；開關切換只顯示提示不響，試聽與提醒/新訊息才響");
+  var fam=REAL_CATALOG.filter(function(c){return c.shop.indexOf("全家")>=0;})[0];
+  var savedMode2=state.mode,savedPending2=state.pending,savedSession2=state.sessionState,savedAccepted2=state.orderAccepted,savedGiveUp2=state.offerGiveUp;
+  state.mode="real";
+  var famSpec=resolveSpecifiedShop("指定全家",new Date(2026,11,18,12,0));
+  state.pending={candidates:[{id:"b",shop:"測試店",item:"測試餐"}],constraints:Object.assign(emptyConstraints(),{budget:100}),excludedIds:[]};
+  state.sessionState="WAITING_CONFIRM";state.orderAccepted=false;state.offerGiveUp=false;
+  var budgetChips=chipsForState();
+  state.mode=savedMode2;state.pending=savedPending2;state.sessionState=savedSession2;state.orderAccepted=savedAccepted2;state.offerGiveUp=savedGiveUp2;
+  add("與空間對齊基準",DEFAULT_MODE==="sim"&&DEFAULT_SOUND_ON===true
+    &&sukiya[0].item==="牛丼（MEGA超大碗）"&&sukiya[0].price===260&&sukiya[0].drinkName==="味噌湯"
+    &&mrk[0].price===220&&!mrk[0].drinkName&&REAL_CATALOG.filter(function(c){return c.drinkName&&!c.drinkOnly;}).length===2
+    &&isOpen(fam,new Date(2026,11,18,12,0))===null&&famSpec&&famSpec.status==="unverified"
+    &&effectiveTotal({price:80,fee:20,minOrder:100,promoOff:0,drinkName:""},emptyConstraints(),1)===120
+    &&effectiveTotal({price:80,fee:20,minOrder:100,promoOff:0,drinkName:""},Object.assign(emptyConstraints(),{pickup:true}),1)===80
+    &&budgetChips.indexOf("放寬預算")>=0&&budgetChips.indexOf("改自取")>=0
+    &&SIM_CATALOG.length===15&&SIM_CATALOG[0].price===150&&DEMO[5][2][0][1].indexOf("150 元")>=0&&CHECKLIST.length===8,
+    "預設模擬模式、通知聲預設開（互動後才解鎖、切換不響）；真實目錄常訂品項價格統一、只有 21Plus 蜂蜜綠茶與 SUKIYA 味噌湯附飲料/湯；全家營業時間未查證不推薦、指定明說；預算含外送費與低消、改自取免外送費與低消、放寬到 300 快捷在對話列；模擬 15 家、劉阿豪 150 元、驗證清單 8 項");
   state.verifyResults=results;
   return results;
 }
@@ -1819,6 +1864,8 @@ function render(){
   });
 }
 
+document.addEventListener("pointerdown",unlockAudio);
+document.addEventListener("keydown",unlockAudio);
 document.addEventListener("click",function(e){
   var btn=e.target.closest("[data-action]");
   if(!btn||btn.disabled)return;
@@ -1910,7 +1957,7 @@ document.addEventListener("click",function(e){
     simulateReminder(state.simTime,state.simLoc);
   }
   else if(action==="demo"){state.demoStep=Number(btn.getAttribute("data-i"));render();}
-  else if(action==="demo-prev"){state.demoStep=Math.max(0,state.demoStep-1);render();}
+  else if(action==="demo-prev"){state.demoStep=(state.demoStep+DEMO.length-1)%DEMO.length;render();}
   else if(action==="demo-next"){state.demoStep=(state.demoStep+1)%DEMO.length;render();}
   else if(action==="check"){
     var cid=btn.getAttribute("data-id");state.checklist[cid]=!state.checklist[cid];render();
