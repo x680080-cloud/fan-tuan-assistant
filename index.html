@@ -689,6 +689,134 @@ function recommendText(c){
   /* 短句：店名品項＋價格＋附飲料/湯；評分、營業時間、送達時間在推薦卡，不重複 */
   return "推薦"+c.shop+"的"+c.item+"，"+c.total+" 元，"+accompanimentLabel(c)+"。";
 }
+/* ---------- 指定店家 ---------- */
+var SHOP_ALIASES={
+ "すき家 SUKIYA 中壢中原店":["sukiya","すき家","壽喜家"],
+ "中原夜市 MRK第一鹽酥雞":["mrk","第一鹽酥雞"],
+ "肯德基KFC 中壢環中東二店":["kfc","肯德基"],
+ "21Plus風味館烤雞炸雞專門店":["21plus","21 plus","風味館"],
+ "咖丼咖丼 中原總店":["咖丼咖丼","咖丼"],
+ "超二代飯糰":["超二代"],
+ "有料食堂 中原旗艦店":["有料食堂","有料"],
+ "餃餃好喫 深夜食堂":["餃餃好喫","深夜食堂"],
+ "陳記鹹酥雞-中園總店":["陳記鹹酥雞","陳記"],
+ "中壢碳烤":["碳烤"],
+ "猛甲生魚片 中壢店":["猛甲"],
+ "不早脆皮雞排中壢龍崗店":["不早脆皮雞排","不早雞排","不早"],
+ "不早脆皮雞排中壢店":["不早脆皮雞排中壢店"],
+ "嘉義順 蚵仔煎 中壢中央西店":["嘉義順"],
+ "中原夜市 酉客棧":["酉客棧"],
+ "微笑幫清粥小菜":["微笑幫"],
+ "哈牛堡牛排館":["哈牛堡"],
+ "東山鴨頭 中原店":["東山鴨頭"],
+ "麻吉臭臭鍋－健行店":["麻吉臭臭鍋","麻吉"],
+ "壹等賞茶飲":["壹等賞"],
+ "饕饕食堂-健康餐盒":["饕饕食堂","饕饕"],
+ "阿秋鹹粥 中原店":["阿秋鹹粥","阿秋"],
+ "中壢秧米 蛋炒飯專賣店":["中壢秧米","秧米"],
+ "料多多鹹水雞":["料多多"],
+ "全家便利商店 中壢弘志店_015509":["全家便利商店","全家"],
+ "劉阿豪的牛肉麵":["劉阿豪"],
+ "飯糰之家":["飯糰之家"],
+ "阿嬤滷肉飯":["阿嬤"],
+ "小巷咖哩屋":["小巷咖哩","咖哩屋"],
+ "清爽沙拉吧":["沙拉吧"],
+ "巷口水餃店":["巷口水餃"],
+ "深夜滷味攤":["滷味攤"],
+ "阿伯鹹粥":["阿伯"],
+ "義大利麵小館":["義大利麵"],
+ "早午餐研究所":["早午餐"],
+ "韓式拌飯屋":["韓式拌飯","拌飯屋"],
+ "手搖飲料站":["手搖飲料","手搖"]
+};
+function normalizeShopText(t){
+  return String(t||"").toLowerCase().replace(/[\s\-_·・.。！!？?，,、：:；;（）()「」『』"']/g,"");
+}
+function matchShopIn(text,source){
+  var norm=normalizeShopText(text),best=null,bestLen=0;
+  source.forEach(function(item){
+    var names=[item.shop].concat(SHOP_ALIASES[item.shop]||[]);
+    /* 店名核心：去掉分店尾巴也算 */
+    var core=item.shop.split(/[\s\-－_]/)[0];
+    if(core&&core.length>=2)names.push(core);
+    names.forEach(function(n){
+      var nn=normalizeShopText(n);
+      if(nn.length>=2&&norm.indexOf(nn)>=0&&nn.length>bestLen){best=item;bestLen=nn.length;}
+    });
+  });
+  return best;
+}
+function specifiedShopIntent(text){
+  if(/不要這家|換一家|換一個|下一家/.test(text))return false;
+  return /指定|就這家|就吃這家|我要吃|想吃|要吃|吃這家|訂這家|來一份|幫我訂|點這家/.test(text)
+    ||String(text).trim().length<=14; /* 直接打店名/簡稱也算 */
+}
+function resolveSpecifiedShop(text,when){
+  /* 回傳 null=不是指定店家；ok/closed/unverified/notfound */
+  var source=catalog();
+  var item=matchShopIn(text,source);
+  if(item){
+    if(!specifiedShopIntent(text))return null;
+    if(new RegExp("不要|不吃|別推").test(text)&&text.indexOf(item.shop.split(/[\s\-－_]/)[0])>text.search(/不要|不吃|別推/))return null;
+    var open=isOpen(item,when);
+    if(open===true)return{status:"ok",item:item};
+    return{status:open===false?"closed":"unverified",item:item};
+  }
+  var other=state.mode==="sim"?REAL_CATALOG:SIM_CATALOG;
+  var otherItem=matchShopIn(text,other);
+  if(otherItem&&specifiedShopIntent(text))return{status:"notfound",item:otherItem,otherMode:true};
+  var m=text.match(/指定\s*[:：]?\s*(.+)|就這家\s*[:：]?\s*(.+)/);
+  if(m){
+    var name=(m[1]||m[2]||"").replace(/[。！!~～ ]+$/,"").trim();
+    if(name)return{status:"notfound",name:name};
+  }
+  return null;
+}
+function finalizeCandidate(c,applied){
+  if(applied.noDrink){c.noDrink=true;c.drinkName="";c.sweetnessLabel="不附飲料";}
+  else if(applied.noSoup&&isSoupName(c.drinkName)){c.noSoup=true;c.drinkName="";c.sweetnessLabel="不附湯";}
+  else if(applied.sweetness&&!isSoupName(c.drinkName))c.sweetnessLabel=SWEETNESS_LABEL[applied.sweetness]+(applied.ice?"、"+applied.ice:"");
+  else if(applied.ice&&!isSoupName(c.drinkName))c.sweetnessLabel=c.sweetnessLabel+"、"+applied.ice;
+  return c;
+}
+function doRecommendSpecified(resolved,constraints){
+  if(state.mode==="real"&&state.platform==="foodpanda"){
+    state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
+    pushMsg("assistant","Foodpanda 店家還沒查證，先改用 Uber Eats，我再幫你找。");
+    return;
+  }
+  if(resolved.status==="notfound"){
+    state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
+    if(resolved.otherMode){
+      pushMsg("assistant","現在是"+(state.mode==="sim"?"模擬模式":"真實平台")+"，找不到"+resolved.item.shop+"。切換到"+(state.mode==="sim"?"真實平台":"模擬模式")+"再指定這家，或換個店名。");
+    }else{
+      pushMsg("assistant","找不到「"+resolved.name+"」這家店。換個店名，或切換模擬／真實平台再試試。");
+    }
+    return;
+  }
+  var item=resolved.item;
+  if(resolved.status!=="ok"){
+    var info=hoursOf(item),next=nextOpenLabel(item);
+    state.pending={candidates:[],constraints:constraints,excludedIds:[],specifiedClosed:true};
+    state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
+    if(resolved.status==="closed"){
+      pushMsg("assistant",item.shop+"現在休息"+(info?"（營業時間 "+info.label+"）":"")+(next?"，"+next:"")+"。要換一家，還是先算了？");
+    }else{
+      pushMsg("assistant",item.shop+"的營業時間還沒查證，我不能確定現在有沒有營業。要換一家，還是先算了？");
+    }
+    return;
+  }
+  /* 指定店放第一家，其他選擇最多 2 家，總共顯示三家 */
+  var applied=Object.assign({},constraints);
+  applied.keyword=null;applied.type=null;applied.temp=null;applied.budget=null;applied.maxMinutes=null;
+  if(isDrinkOnly(item))applied.wantDrink=true;
+  state.lastConstraints=applied;
+  var top=finalizeCandidate(scoreItem(item,state.prefs,applied),applied);
+  var others=recommend(applied,state.prefs,[item.id]).candidates.slice(0,2);
+  state.pending={candidates:[top].concat(others),relaxed:[],constraints:applied,excludedIds:[]};
+  state.quantity=1;state.note="";state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="WAITING_CONFIRM";
+  pushMsg("assistant","好，指定這家。"+recommendText(top));
+}
 function doRecommend(constraints,excludedIds,prefix){
   if(state.mode==="real"&&state.platform==="foodpanda"){
     state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";
@@ -935,6 +1063,14 @@ function handleUserText(raw){
     pushMsg("assistant","你已經有一筆進行中的訂單，要再新增一筆嗎？先等這單送達，我們再點下一餐。");
     render();scrollChat();return;
   }
+  var specified=resolveSpecifiedShop(text);
+  if(specified){
+    var specBase=(state.pending&&state.sessionState==="WAITING_CONFIRM")?state.pending.constraints:state.lastConstraints;
+    var specAdd=extractConstraints(text);
+    var specMerged=specBase?mergeConstraints(specBase,specAdd):specAdd;
+    doRecommendSpecified(specified,specMerged);
+    render();scrollChat();return;
+  }
   if(/放寬預算/.test(text)){
     var base=state.pending?state.pending.constraints:emptyConstraints();
     var c=mergeConstraints(base,{});c.budget=Math.max(c.budget||0,300);
@@ -1178,6 +1314,7 @@ function chipsForState(){
   if(state.sessionState==="ASKING")return["直接點餐，幫我挑一餐","稍後提醒","今天先不吃","我已經吃過了"];
   if(state.sessionState==="WAITING_CONFIRM"){
     if(state.pending&&state.pending.askTemp)return["算了"];
+    if(state.pending&&state.pending.specifiedClosed)return["換一家","算了"];
     if(!state.orderAccepted)return state.offerGiveUp?["好呀","算了"]:["好呀","換一個"];
     return["確認訂單","換一個"];
   }
@@ -1574,6 +1711,34 @@ function runVerification(){
   var planBottom=chatScrollPlan({scrollHeight:1000,scrollTop:700,clientHeight:300});
   var planUp=chatScrollPlan({scrollHeight:1000,scrollTop:100,clientHeight:300});
   var planNone=chatScrollPlan(null);
+  var sv3={mode:state.mode,platform:state.platform,pending:state.pending,accepted:state.orderAccepted,giveUp:state.offerGiveUp,session:state.sessionState,qty:state.quantity,note:state.note,order:state.order,tab:state.tab,msgLen:state.messages.length,last:state.lastConstraints};
+  state.mode="real";state.platform="ubereats";state.order=null;state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";state.lastConstraints=null;
+  var specOkResolve=resolveSpecifiedShop("我要吃すき家",new Date(2026,11,18,3,0));
+  var specAlias=resolveSpecifiedShop("指定 MRK",new Date(2026,11,18,18,0));
+  var specKfc=resolveSpecifiedShop("想吃肯德基",new Date(2026,11,18,12,0));
+  handleUserText("我要吃すき家");
+  var specFlowOk=!!state.pending&&state.pending.candidates.length>=1&&state.pending.candidates.length<=3
+    &&state.pending.candidates[0].shop.indexOf("SUKIYA")>=0&&state.sessionState==="WAITING_CONFIRM"
+    &&lastMsg().indexOf("指定這家")>=0&&chipsForState().join(",")==="好呀,換一個";
+  handleUserText("不要湯");
+  specFlowOk=specFlowOk&&state.pending.candidates[0].shop.indexOf("SUKIYA")>=0&&state.pending.candidates[0].noSoup&&state.pending.candidates[0].total===150;
+  handleUserText("好呀");
+  specFlowOk=specFlowOk&&state.orderAccepted&&lastMsg().indexOf("最後確認訂單")>=0&&lastMsg().indexOf("SUKIYA")>=0;
+  var specClosedResolve=resolveSpecifiedShop("指定21Plus",new Date(2026,11,18,23,0));
+  doRecommendSpecified(specClosedResolve,emptyConstraints());
+  var specClosedOk=specClosedResolve&&specClosedResolve.status==="closed"
+    &&lastMsg().indexOf("現在休息")>=0&&lastMsg().indexOf("11:00")>=0
+    &&chipsForState().join(",")==="換一家,算了"&&(!state.pending||!state.pending.candidates.length);
+  var specNotFound=resolveSpecifiedShop("指定不存在的店");
+  var specOtherMode=resolveSpecifiedShop("想吃阿伯鹹粥");
+  handleUserText("指定不存在的店");
+  var specNotFoundOk=specNotFound&&specNotFound.status==="notfound"&&specOtherMode&&specOtherMode.status==="notfound"&&specOtherMode.otherMode
+    &&lastMsg().indexOf("找不到")>=0&&!state.pending;
+  state.mode="sim";state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;state.sessionState="IDLE";state.lastConstraints=null;
+  doRecommendSpecified(resolveSpecifiedShop("就這家：深夜滷味攤",new Date(2026,11,18,20,0)),emptyConstraints());
+  var specSimOk=!!state.pending&&state.pending.candidates.length<=3&&state.pending.candidates[0].shop==="深夜滷味攤";
+  state.mode=sv3.mode;state.platform=sv3.platform;state.pending=sv3.pending;state.orderAccepted=sv3.accepted;state.offerGiveUp=sv3.giveUp;state.sessionState=sv3.session;state.quantity=sv3.qty;state.note=sv3.note;state.order=sv3.order;state.tab=sv3.tab;state.lastConstraints=sv3.last;state.messages.length=sv3.msgLen;clearTimeout(advanceTimer);
+  add("對話：指定店家",specOkResolve&&specOkResolve.status==="ok"&&specAlias&&specAlias.item.shop.indexOf("MRK")>=0&&specKfc&&specKfc.item.shop.indexOf("KFC")>=0&&specFlowOk&&specClosedOk&&specNotFoundOk&&specSimOk,"打店名/簡稱（すき家、MRK、肯德基）直接推薦該店、顯示三家就好，不要湯/好呀照常；休息明說營業時間給換一家/算了；找不到明說不亂推；模擬店也能指定");
   add("對話捲動不跳回上面",planBottom.follow&&!planUp.follow&&planUp.top===100&&planNone.follow,"狀態更新 render 後：靠近底部跟隨最新訊息捲到底，往上看舊訊息保留原位置，不重置到最上面");
   state.verifyResults=results;
   return results;
