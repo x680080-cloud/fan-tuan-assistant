@@ -1080,7 +1080,7 @@ var CHECKLIST=[
 ];
 function verifyHtml(){
   var done=CHECKLIST.filter(function(c){return state.checklist[c[0]];}).length;
-  var h='<p class="small dim" style="margin:0">一鍵檢查，逐項勾選。已勾 '+done+" / "+CHECKLIST.length+"</p>";
+  var h='<p class="small dim" style="margin:0">一鍵檢查，逐項確認。已勾 '+done+" / "+CHECKLIST.length+"</p>";
   h+='<div class="chips"><button type="button" class="btn-accent" data-action="run-verify">一鍵檢查</button>'+
      '<button type="button" class="btn-soft" data-action="check-all">'+(done===CHECKLIST.length?"取消全選":"一鍵勾選")+"</button></div>";
   h+='<div style="margin-top:.75rem">'+CHECKLIST.map(function(c){
@@ -1126,7 +1126,7 @@ function moreHtml(){
     ["smart","智慧鬧鐘","試試看會不會提醒",smartHtml],
     ["habits","我的習慣","甜度與口味偏好，可改",habitsHtml],
     ["demo","示範情境","九步驟走一次",demoHtml],
-    ["verify","驗證清單","一鍵檢查，逐項勾選",verifyHtml]
+    ["verify","驗證清單","一鍵檢查，逐項確認",verifyHtml]
   ];
   return'<section class="block"><div class="section-head"><h2>更多</h2></div>'+panels.map(function(p){
     var open=state.openPanel===p[0];
