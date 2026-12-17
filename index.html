@@ -297,7 +297,7 @@
       }
 
 "use strict";
-/* 飯糰小助理網站版：不保存個人資料，重新整理就重來。 */
+/* 飯糰小助理網站版：用餐紀錄為使用者同意公開的摘要；不放私人資料，操作狀態重新整理就重來。 */
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function pad(n){return (n<10?"0":"")+n;}
 function mins(h,m){return h*60+(m||0);}
@@ -549,7 +549,7 @@ function mergeConstraints(base,add){
 function hasAnyCond(c){return c.budget!=null||c.maxMinutes!=null||c.temp||c.type||c.keyword||c.wantDrink||c.excludeKeywords.length||c.spicy!=null||c.noDrink||c.noSoup||c.wantSoup||c.light||c.big||c.small||c.sort||c.sweetness||c.ice||c.clearBudget||c.clearTemp||c.clearSpicy;}
 var replySeq=0;
 function pick(arr){replySeq+=1;return arr[(replySeq-1)%arr.length];}
-/* ---------- 狀態（只存在分頁，不保存個人資料） ---------- */
+/* ---------- 狀態（只存在分頁，不另外保存） ---------- */
 var DAY_LABEL=["日","一","二","三","四","五","六"];
 var STATE_LABEL={IDLE:"待命",WAITING_CONFIRM:"等待確認",ORDERED:"訂單進行中",EATING:"用餐中",FEEDBACK:"口味回饋"};
 var ORDER_STEPS=["SUBMITTED","ACCEPTED","PREPARING","READY","PICKED_UP","DELIVERED"];
@@ -1175,7 +1175,7 @@ function guideHtml(){
   return'<ol class="guide">'+steps.map(function(s,i){
     return'<li><span class="n">'+(i+1)+"</span>"+esc(s)+"</li>";
   }).join("")+"</ol>"+
-  '<p class="note-box">右上角可選 Uber Eats／Foodpanda；用平台上查得到的店名與營業時間，只推薦有營業的，價格與評分以平台為準。網站不保存個人資料，重新整理就重來。</p>'+
+  '<p class="note-box">右上角可選 Uber Eats／Foodpanda；用平台上查得到的店名與營業時間，只推薦有營業的，價格與評分以平台為準。網站不另外保存資料，重新整理就重來。</p>'+
   '<div class="chips"><button type="button" class="btn-accent" data-action="direct-order">🍙 直接點餐</button></div>';
 }
 function smartHtml(){
@@ -1199,6 +1199,23 @@ function habitsHtml(){
     '<div class="habit-grid">'+sel("sweet-plain","無料飲料甜度",state.prefs.sweetnessPlain)+
     sel("sweet-topping","有料飲料甜度",state.prefs.sweetnessTopping)+"</div>"+
     '<div class="chips"><button type="button" class="btn-soft" data-action="reset">重設：清除對話與訂單</button></div>';
+}
+var MEAL_RECORDS=[
+ ["21Plus風味館烤雞炸雞專門店","手撕雞飯餐（椒麻）",7],
+ ["咖丼咖丼 中原總店","日式牛肉咖哩飯",5],
+ ["すき家 SUKIYA 中壢中原店","牛丼（MEGA超大碗）",4],
+ ["超二代飯糰","飯糰加蛋加豬排",3],
+ ["中原夜市 MRK第一鹽酥雞","無骨鹹酥雞＋雞蛋豆腐＋地瓜梅粉",3],
+ ["有料食堂 中原旗艦店","麻辣鴨血豆腐",2],
+ ["肯德基KFC 中壢環中東二店","炸雞餐",2]
+];
+function mealRecordsHtml(){
+  var h='<p class="small dim" style="margin:0">Uber Eats 最近 30 筆（11/10–12/17）</p>';
+  h+='<ul class="plain">'+MEAL_RECORDS.map(function(r){
+    return'<li><strong>'+esc(r[0])+'</strong> · '+esc(r[1])+' <span class="tag">'+r[2]+' 次</span></li>';
+  }).join("")+"</ul>";
+  h+='<p class="note-box">偏好飯類、大多吃熱食；喜歡辣與椒麻香麻、起司與蛋，份量大。飲料微糖至無糖、去冰，珍奶加波霸，常點蜂蜜綠茶。晚餐與宵夜凌晨為主，每筆多約 320–450 元。</p>';
+  return h;
 }
 var DEMO=[
  ["1. 確認問題","智慧鬧鐘",[["assistant","到吃飯時間囉！今天想吃點什麼？"],["user","想吃熱的，飯跟麵都可以。"]]],
@@ -1291,6 +1308,8 @@ function runVerification(){
   state.pending=savedPending;state.orderAccepted=savedAccepted;state.offerGiveUp=savedGiveUp;state.sessionState=savedSession;state.quantity=savedQty;state.note=savedNote;state.messages.length=savedMsgLen;
   add("對話：沒有其他店可算了",giveUpOk,"換不到店時只有「好呀／算了」，點算了清除推薦，之後好呀不確認舊推薦");
   add("餐別依時間",mealNameByHour(7)==="早餐"&&mealNameByHour(10)==="早午餐"&&mealNameByHour(12)==="午餐"&&mealNameByHour(15)==="點心"&&mealNameByHour(18)==="晚餐"&&mealNameByHour(23)==="宵夜","早餐／早午餐／午餐／點心／晚餐／宵夜");
+  var recordsHtml=mealRecordsHtml();
+  add("用餐紀錄",MEAL_RECORDS.length===7&&MEAL_RECORDS.map(function(r){return r[2];}).join(",")==="7,5,4,3,3,2,2"&&recordsHtml.indexOf("Uber Eats 最近 30 筆（11/10–12/17）")>=0,"常訂 7 家次數正確，只顯示紀錄摘要");
   state.verifyResults=results;
   return results;
 }
@@ -1299,6 +1318,7 @@ function moreHtml(){
     ["guide","怎麼訂餐","直接點餐、回好呀、確認訂單",guideHtml],
     ["smart","智慧鬧鐘","試試看會不會提醒",smartHtml],
     ["habits","我的習慣","甜度與口味偏好，可改",habitsHtml],
+    ["records","用餐紀錄","常訂店家與習慣摘要",mealRecordsHtml],
     ["demo","示範情境","九步驟迴圈，第9步回第1步",demoHtml],
     ["verify","驗證清單","一鍵檢查，逐項確認",verifyHtml]
   ];
@@ -1315,7 +1335,7 @@ function render(){
   if(state.tab==="home")h+=chatHtml()+orderHtml();
   else if(state.tab==="alarms")h+=alarmsHtml();
   else h+=moreHtml();
-  h+="<footer>飯糰幫你挑、回好呀、確認訂單。<br />網站不保存個人資料，重新整理就重來。</footer>";
+  h+="<footer>飯糰幫你挑、回好呀、確認訂單。<br />網站不另外保存資料，重新整理就重來。</footer>";
   app.innerHTML=h;
   var form=document.getElementById("chat-form");
   if(form)form.addEventListener("submit",function(e){
