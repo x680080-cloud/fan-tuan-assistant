@@ -223,6 +223,11 @@
       .sim-grid{display:flex;flex-direction:column;gap:.75rem;margin-top:1rem}
       .sim-field{display:flex;flex-direction:column;gap:.375rem;font-size:.875rem;font-weight:700}
       .sim-field select{width:100%}
+      .chip[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+      .smart-box{margin-top:1rem;border:1px solid var(--border);border-radius:1rem;padding:1rem}
+      .smart-box h4{margin:0;font-weight:900}
+      .sim-checks{list-style:none;margin:.75rem 0 0;padding:0;display:flex;flex-direction:column;gap:.375rem;font-size:.875rem}
+      .place-now{display:inline-block;border-radius:999px;padding:.25rem .75rem;background:var(--surface-alt);font-weight:900;font-size:.875rem}
       .candidate .cand-title{font-size:1rem;line-height:1.45;overflow-wrap:anywhere;width:100%}
       .candidate .drink-line{font-size:.8rem;line-height:1.55;margin-top:.15rem}
 </style>
@@ -725,7 +730,11 @@ function freshState(keep){
     order:null,orderSeq:prev?prev.orderSeq:0,autoAdvance:true,drawn:null,
     favorites:keep&&prev?prev.favorites:defaultFavorites(),favSeq:keep&&prev?prev.favSeq:7,
     drawnFavId:keep&&prev?prev.drawnFavId:1,favForm:null,
-    simTime:"now",simLoc:"dorm",simResult:"",simAsking:false,simTargetMinutes:null,
+    simTime:"now",simLoc:prev?prev.simLoc:"unset",simResult:"",simAsking:false,simTargetMinutes:null,
+    place:prev?prev.place:"unset",dormSet:prev?prev.dormSet:false,dormCoord:prev?prev.dormCoord:null,
+    habitAdjust:prev?prev.habitAdjust:false,simTimeMode:prev?prev.simTimeMode:"now",simCustomTime:prev?prev.simCustomTime:"17:40",
+    simChecks:null,simHint:"",askedMeals:keep&&prev?prev.askedMeals:{},lastAskMinutes:keep&&prev?prev.lastAskMinutes:null,
+    mutedToday:keep&&prev?prev.mutedToday:false,noResponseCount:prev?prev.noResponseCount:0,
     mode:prev?prev.mode:DEFAULT_MODE,platform:prev?prev.platform:"ubereats",
     prefs:keep&&prev?prev.prefs:{sweetnessPlain:"light",sweetnessTopping:"light",penalties:{}},
     checklist:{},verifyResults:null,demoStep:0
@@ -1153,6 +1162,7 @@ function handleUserText(raw){
     render();scrollChat();return;
   }
   if(/別煩我|不要吵|今天先不打擾|今天先不吃|今天不吃|先不點餐|不想點餐|不用了/.test(text)){
+    if(/別煩我/.test(text))state.mutedToday=true;
     state.sessionState="IDLE";state.pending=null;state.orderAccepted=false;state.offerGiveUp=false;
     pushMsg("assistant","好的，今天先不打擾你。有需要再找我。");render();scrollChat();return;
   }
@@ -1305,22 +1315,59 @@ function restoreChatScroll(plan){
   if(!el||!plan)return;
   el.scrollTop=plan.follow?el.scrollHeight:plan.top;
 }
-function simulateReminder(simTime,simLoc){
+var PLACES=[["dorm","宿舍"],["classroom","教室"],["library","圖書館"],["other","其他地方"],["unset","未設定"]];
+function placeLabel(v){for(var i=0;i<PLACES.length;i++)if(PLACES[i][0]===v)return PLACES[i][1];return "未設定";}
+function mealWindowAt(h){
+  if(h>=mins(11,30)&&h<=mins(13,30))return{key:"lunch",label:"午餐",range:"11:30–13:30",alarmId:2};
+  if(h>=mins(17,30)&&h<=mins(19,30))return{key:"dinner",label:"晚餐",range:"17:30–19:30",alarmId:3};
+  return null;
+}
+function mealStatusLabel(key,alarmId){
+  if(state.logs[alarmId]==="eaten")return "已吃";
+  if(state.logs[alarmId]==="skipped")return "跳過";
+  if(state.askedMeals[key])return "已問過";
+  return "還沒問";
+}
+function smartCheck(simTime,simLoc){
   var when=new Date();
   if(simTime&&simTime!=="now"){var parts=simTime.split(":");when.setHours(Number(parts[0]),Number(parts[1]),0,0);}
   var h=when.getHours()*60+when.getMinutes();
-  var inWindow=(h>=mins(7)&&h<=mins(9))||(h>=mins(11,30)&&h<=mins(13,30))||(h>=mins(17,30)&&h<=mins(19,30))||h>=mins(22)||h<mins(2);
-  state.simResult="";state.simTargetMinutes=h;
-  if(!inWindow){
-    /* 還沒到用餐時間：不跳去對話、不新增訊息，直接在智慧鬧鐘面板下面說明不會通知 */
-    state.simResult="還沒到用餐時間，不會通知。到了我會提醒。";
-    render();return;
-  }
+  var win=mealWindowAt(h);
+  var locState=simLoc==="dorm"?"dorm":simLoc==="unset"?"unset":"outside";
+  var asked=win?!!state.askedMeals[win.key]||!!state.logs[win.alarmId]:false;
+  var cooldownOk=state.lastAskMinutes==null||Math.abs(h-state.lastAskMinutes)>=120||!asked;
+  var freqOk=state.noResponseCount<3;
+  var checks=[
+    {ok:!!win,text:"用餐時段："+(win?win.label+" "+win.range:"現在不在用餐時段")},
+    {ok:locState==="dorm",text:"位置："+(locState==="dorm"?"在宿舍附近":locState==="unset"?"未設定，先確認位置":"不在宿舍附近，先問還需要提醒嗎")},
+    {ok:!!win&&!asked,text:"本餐狀態："+(win?mealStatusLabel(win.key,win.alarmId):"—")},
+    {ok:cooldownOk,text:"冷卻 2 小時："+(cooldownOk?"已過冷卻":"冷卻中，不重複問")},
+    {ok:!state.mutedToday,text:"今日未靜音："+(state.mutedToday?"已說別煩我，今天不再問":"沒有靜音")},
+    {ok:freqOk,text:"回應頻率："+(freqOk?"正常":"多次沒回應，已減少打擾")}
+  ];
+  var wouldAsk=!!win&&!asked&&cooldownOk&&!state.mutedToday&&freqOk;
+  var result,hint;
+  if(!win){result="不會提醒：還沒到用餐時間。";hint="還沒到用餐時間，不會通知。到了我會提醒。";}
+  else if(state.mutedToday){result="不會提醒：今天已靜音。";hint="今天已靜音，不會通知。";}
+  else if(asked){result="不會提醒：這餐已經問過了。";hint="這餐已經問過了，不會重複通知。";}
+  else if(!cooldownOk){result="不會提醒：冷卻中。";hint="冷卻 2 小時內，不會重複通知。";}
+  else if(!freqOk){result="不會提醒：已減少打擾。";hint="多次沒回應，已減少打擾，不會通知。";}
+  else if(locState==="outside"){result="會先確認：不在宿舍附近，先問還需要提醒嗎。";hint="不在宿舍附近，先確認還需要提醒嗎，不直接通知。";}
+  else if(locState==="unset"){result="會先確認：位置未設定，先問在不在宿舍附近。";hint="位置未設定，先確認在不在宿舍附近，不直接通知。";}
+  else{result="會提醒：到時間會問你想吃什麼。";hint="會提醒，點「真的問一次」就會跳到對話問你。";}
+  return{when:when,minutes:h,win:win,locState:locState,checks:checks,wouldAsk:wouldAsk,result:result,hint:hint};
+}
+function simulateReminder(simTime,simLoc,ask){
+  /* ask=false 只檢查：結果清單留在面板，不跳對話、不新增訊息；ask=true 真的問一次才跳首頁對話+通知聲 */
+  var r=smartCheck(simTime,simLoc);
+  state.simChecks=r.checks;state.simResult=r.result;state.simHint=r.hint;state.simTargetMinutes=r.minutes;
+  if(!ask||!r.wouldAsk){render();return r;}
+  state.askedMeals[r.win.key]=true;state.lastAskMinutes=r.minutes;
   state.tab="home";
-  if(simLoc==="outside"){
+  if(r.locState==="outside"){
     state.simAsking=false;if(state.sessionState==="ASKING")state.sessionState="IDLE";
     pushMsg("assistant","（模擬）你現在好像不在宿舍附近，今天還需要我提醒你吃飯嗎？");
-  }else if(simLoc==="unknown"){
+  }else if(r.locState==="unset"){
     state.simAsking=false;if(state.sessionState==="ASKING")state.sessionState="IDLE";
     pushMsg("assistant","（模擬）我先確認一下，你現在在宿舍附近嗎？在的話我再提醒你叫外送。");
   }else{
@@ -1332,6 +1379,35 @@ function simulateReminder(simTime,simLoc){
   var sec=document.getElementById("chat-order");
   if(sec&&typeof sec.scrollIntoView==="function")sec.scrollIntoView({behavior:"smooth",block:"start"});
   scrollChat();
+  return r;
+}
+function setPlace(v){state.place=v;render();}
+function setDormHere(){
+  state.dormSet=true;state.place="dorm";
+  state.simHint="已把目前位置設為宿舍（只存在這頁，不上傳）。";
+  if(typeof navigator!=="undefined"&&navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(function(pos){
+      state.dormCoord={lat:pos.coords.latitude,lng:pos.coords.longitude};render();
+    },function(){});
+  }
+  render();
+}
+function geoCheckDorm(){
+  if(typeof navigator==="undefined"||!navigator.geolocation){
+    state.simHint="定位不可用，先手動選位置。";render();return;
+  }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    if(state.dormCoord){
+      var dLat=(pos.coords.latitude-state.dormCoord.lat)*111320;
+      var dLng=(pos.coords.longitude-state.dormCoord.lng)*111320*Math.cos(pos.coords.latitude*Math.PI/180);
+      var near=Math.sqrt(dLat*dLat+dLng*dLng)<=300;
+      state.place=near?"dorm":"other";
+      state.simHint=near?"定位判斷：在宿舍附近。":"定位判斷：不在宿舍附近。";
+    }else{
+      state.simHint="還沒設定宿舍位置，先點「把目前位置設為宿舍」。";
+    }
+    render();
+  },function(){state.simHint="定位不可用，先手動選位置。";render();});
 }
 /* ---------- 訂餐幫手：常訂清單抽一家 ---------- */
 function drawnFavorite(){
@@ -1697,15 +1773,37 @@ function guideHtml(){
   '<button type="button" class="btn-soft" data-action="try-order">🍙 試試點餐</button></div>';
 }
 function smartHtml(){
-  var times=[["now","現在時間"],["07:30","07:30 早餐"],["12:00","12:00 午餐"],["18:30","18:30 晚餐"],["23:30","23:30 宵夜"]];
-  var locs=[["dorm","宿舍附近"],["outside","不在宿舍附近"],["unknown","不知道位置"]];
-  var h='<p class="small dim" style="margin:0">到用餐時間、在宿舍附近、這餐還沒問過，才會問你要不要叫外送。沒回應會減少打擾，說「別煩我」今天就不再問。</p>';
-  h+='<div class="sim-grid"><label class="sim-field"><span>模擬時間</span><select id="sim-time">'+
-    times.map(function(t){return'<option value="'+t[0]+'"'+(state.simTime===t[0]?" selected":"")+">"+t[1]+"</option>";}).join("")+"</select></label>";
+  var now=new Date(),nowLabel=pad(now.getHours())+":"+pad(now.getMinutes());
+  var h='<p class="small dim" style="margin:0">午餐 11:30–13:30、晚餐 17:30–19:30，到吃飯時間會問你想吃什麼；不在宿舍附近會先問還需要提醒嗎。每餐最多問一次，說「別煩我」當天不再問。</p>';
+  h+='<p style="margin:.75rem 0 0"><span class="small bold">你現在在：</span> <span class="place-now">'+esc(placeLabel(state.place))+'</span></p>';
+  h+='<div class="chips">'+PLACES.map(function(pl){
+    return '<button type="button" class="chip" data-action="place-set" data-place="'+pl[0]+'" aria-pressed="'+(state.place===pl[0])+'">'+pl[1]+'</button>';
+  }).join("")+'</div>';
+  h+='<div class="chips"><button type="button" class="btn-soft" data-action="dorm-set">把目前位置設為宿舍</button>'+
+     '<button type="button" class="btn-soft" data-action="geo-check">用定位判斷是否在宿舍</button></div>';
+  h+='<p class="small dim" style="margin:.5rem 0 0">座標只在這台裝置比對，不上傳。</p>';
+  h+='<div class="chips"><span class="tag">今天午餐：'+mealStatusLabel("lunch",2)+'</span>'+
+     '<span class="tag">今天晚餐：'+mealStatusLabel("dinner",3)+'</span></div>';
+  h+='<label class="small bold" style="display:flex;align-items:center;gap:.5rem;margin-top:.75rem"><input type="checkbox" id="habit-adjust" '+(state.habitAdjust?"checked":"")+' />依我的用餐習慣調整詢問時間</label>';
+  h+='<div class="smart-box"><h4>試試看會不會提醒</h4>';
+  h+='<div class="sim-grid"><label class="sim-field"><span>模擬時間</span><select id="sim-time-mode">'+
+     '<option value="now"'+(state.simTimeMode==="now"?" selected":"")+'>現在時間（'+nowLabel+'）</option>'+
+     '<option value="custom"'+(state.simTimeMode==="custom"?" selected":"")+'>自訂時間</option></select></label>';
+  if(state.simTimeMode==="custom")
+    h+='<label class="sim-field"><span>自訂時間</span><input type="time" id="sim-custom-time" value="'+esc(state.simCustomTime)+'" /></label>';
   h+='<label class="sim-field"><span>模擬位置</span><select id="sim-loc">'+
-    locs.map(function(t){return'<option value="'+t[0]+'"'+(state.simLoc===t[0]?" selected":"")+">"+t[1]+"</option>";}).join("")+"</select></label></div>";
-  h+='<div class="chips"><button type="button" class="btn-accent" data-action="sim-remind">試試看會不會提醒</button></div>';
-  if(state.simResult)h+='<p class="small" role="status" style="margin:.75rem 0 0;color:#4c8a3f;font-weight:700">'+esc(state.simResult)+"</p>";
+     PLACES.map(function(pl){return '<option value="'+pl[0]+'"'+(state.simLoc===pl[0]?" selected":"")+'>'+pl[1]+'</option>';}).join("")+
+     '</select></label></div>';
+  h+='<div class="chips"><button type="button" class="btn-soft" data-action="sim-check">只檢查</button>'+
+     '<button type="button" class="btn-accent" data-action="sim-ask">真的問一次</button></div>';
+  if(state.simChecks){
+    h+='<ul class="sim-checks">'+state.simChecks.map(function(c){
+      return '<li>'+(c.ok?"✅":"⛔")+' '+esc(c.text)+'</li>';
+    }).join("")+'</ul>';
+    h+='<p style="margin:.75rem 0 0"><strong>'+esc(state.simResult)+'</strong></p>';
+  }
+  h+='</div>';
+  if(state.simHint)h+='<p class="small dim" role="status" style="margin:.75rem 0 0">'+esc(state.simHint)+'</p>';
   return h;
 }
 function habitsHtml(){
@@ -1899,21 +1997,40 @@ function runVerification(){
   var recordsHtml=mealRecordsHtml();
   add("用餐紀錄",MEAL_RECORDS.length===7&&MEAL_RECORDS.map(function(r){return r[2];}).join(",")==="7,5,4,3,3,2,2"&&recordsHtml.indexOf("Uber Eats 最近 30 筆（11/10–12/17）")>=0,"常訂 7 家次數正確，只顯示紀錄摘要");
   var savedTab=state.tab,savedSimAsking=state.simAsking,savedOpenPanel=state.openPanel,alarmsBefore=JSON.stringify(state.alarms);
-  state.tab="more";simulateReminder("12:00","dorm");
-  var simOk=state.tab==="home"&&state.sessionState==="ASKING"&&state.messages[state.messages.length-1].text==="（模擬）今天想吃點什麼？"&&chipsForState().join(",")==="直接點餐，幫我挑一餐,稍後提醒,今天先不吃,我已經吃過了";
-  simulateReminder("12:00","outside");
+  state.askedMeals={};state.lastAskMinutes=null;state.mutedToday=false;state.place="unset";state.simLoc="unset";state.simTimeMode="now";
+  state.tab="more";state.openPanel="smart";
+  var smartPanelHtml=smartHtml();
+  var simOk=smartPanelHtml.indexOf("午餐 11:30–13:30、晚餐 17:30–19:30")>=0
+    &&smartPanelHtml.indexOf("你現在在：")>=0&&smartPanelHtml.indexOf("未設定")>=0
+    &&["宿舍","教室","圖書館","其他地方"].every(function(t){return smartPanelHtml.indexOf(t)>=0;})
+    &&smartPanelHtml.indexOf("把目前位置設為宿舍")>=0&&smartPanelHtml.indexOf("用定位判斷是否在宿舍")>=0
+    &&smartPanelHtml.indexOf("座標只在這台裝置比對，不上傳。")>=0
+    &&smartPanelHtml.indexOf("今天午餐：")>=0&&smartPanelHtml.indexOf("今天晚餐：")>=0
+    &&smartPanelHtml.indexOf("依我的用餐習慣調整詢問時間")>=0
+    &&smartPanelHtml.indexOf("現在時間（")>=0&&smartPanelHtml.indexOf("自訂時間")>=0
+    &&smartPanelHtml.indexOf("只檢查")>=0&&smartPanelHtml.indexOf("真的問一次")>=0;
+  var msgLenCheck=state.messages.length;
+  simulateReminder("12:00","dorm",false);
+  simOk=simOk&&state.tab==="more"&&state.messages.length===msgLenCheck&&state.simChecks&&state.simChecks.length===6
+    &&state.simResult.indexOf("會提醒")===0&&smartHtml().indexOf("✅ 用餐時段：午餐")>=0;
+  simulateReminder("12:00","dorm",true);
+  simOk=simOk&&state.tab==="home"&&state.sessionState==="ASKING"&&state.messages[state.messages.length-1].text==="（模擬）今天想吃點什麼？"&&chipsForState().join(",")==="直接點餐，幫我挑一餐,稍後提醒,今天先不吃,我已經吃過了";
+  state.askedMeals={};state.lastAskMinutes=null;
+  simulateReminder("12:00","classroom",true);
   simOk=simOk&&state.messages[state.messages.length-1].text==="（模擬）你現在好像不在宿舍附近，今天還需要我提醒你吃飯嗎？";
-  simulateReminder("12:00","unknown");
+  state.askedMeals={};state.lastAskMinutes=null;
+  simulateReminder("12:00","unset",true);
   simOk=simOk&&state.messages[state.messages.length-1].text==="（模擬）我先確認一下，你現在在宿舍附近嗎？在的話我再提醒你叫外送。";
   var msgLenBeforeOut=state.messages.length;
-  state.tab="more";state.openPanel="smart";
-  simulateReminder("15:00","dorm");
+  state.tab="more";state.openPanel="smart";state.askedMeals={};state.lastAskMinutes=null;
+  simulateReminder("15:00","dorm",true);
   simOk=simOk&&state.tab==="more"&&state.messages.length===msgLenBeforeOut
-    &&state.simResult==="還沒到用餐時間，不會通知。到了我會提醒。"
+    &&state.simHint==="還沒到用餐時間，不會通知。到了我會提醒。"
     &&smartHtml().indexOf("還沒到用餐時間，不會通知。到了我會提醒。")>=0
+    &&smartHtml().indexOf("⛔ 用餐時段")>=0
     &&JSON.stringify(state.alarms)===alarmsBefore;
-  state.tab=savedTab;state.openPanel=savedOpenPanel;state.simAsking=savedSimAsking;state.simResult="";state.sessionState=savedSession;state.pending=savedPending;state.orderAccepted=savedAccepted;state.offerGiveUp=savedGiveUp;state.messages.length=savedMsgLen;
-  add("智慧鬧鐘模擬跳對話",simOk,"到用餐時間的模擬提醒切到首頁對話呈現；還沒到用餐時間不跳對話、不新增訊息，直接在智慧鬧鐘面板下面說明不會通知；不改鬧鐘設定");
+  state.tab=savedTab;state.openPanel=savedOpenPanel;state.simAsking=savedSimAsking;state.simResult="";state.simChecks=null;state.simHint="";state.askedMeals={};state.lastAskMinutes=null;state.mutedToday=false;state.sessionState=savedSession;state.pending=savedPending;state.orderAccepted=savedAccepted;state.offerGiveUp=savedGiveUp;state.messages.length=savedMsgLen;
+  add("智慧鬧鐘面板與模擬",simOk,"面板跟空間一樣：說明、地點膠囊與五地點按鈕、設為宿舍/定位判斷、座標不上傳、今天午晚餐狀態、習慣調整勾選、內框模擬時間（現在/自訂17:40）與模擬位置（預設未設定）；只檢查不跳對話、結果清單六項在框內；真的問一次才跳首頁對話；還沒到用餐時間不跳對話、框外灰字說明不會通知；不改鬧鐘設定");
   var savedPanel=state.openPanel;state.openPanel=null;
   var moreClosedHtml=moreHtml();
   state.openPanel="guide";
@@ -2111,6 +2228,14 @@ function render(){
     switchPlatform(platformSel.value);
     setNotice("已切換到 "+platformLabel()+"。");render();
   });
+  var simModeSel=document.getElementById("sim-time-mode");
+  if(simModeSel)simModeSel.addEventListener("change",function(){state.simTimeMode=simModeSel.value;render();});
+  var simCustom=document.getElementById("sim-custom-time");
+  if(simCustom)simCustom.addEventListener("change",function(){state.simCustomTime=simCustom.value||"17:40";});
+  var simLocSel=document.getElementById("sim-loc");
+  if(simLocSel)simLocSel.addEventListener("change",function(){state.simLoc=simLocSel.value;});
+  var habitAdj=document.getElementById("habit-adjust");
+  if(habitAdj)habitAdj.addEventListener("change",function(){state.habitAdjust=habitAdj.checked;render();});
   var sp=document.getElementById("sweet-plain"),st=document.getElementById("sweet-topping");
   if(sp)sp.addEventListener("change",function(){state.prefs.sweetnessPlain=sp.value;setNotice("無料飲料甜度改成"+SWEETNESS_LABEL[sp.value]+"了。");render();});
   if(st)st.addEventListener("change",function(){state.prefs.sweetnessTopping=st.value;setNotice("有料飲料甜度改成"+SWEETNESS_LABEL[st.value]+"了。");render();});
@@ -2219,10 +2344,16 @@ document.addEventListener("click",function(e){
     var p=btn.getAttribute("data-panel");
     state.openPanel=state.openPanel===p?null:p;render();
   }
-  else if(action==="sim-remind"){
-    var timeSel=document.getElementById("sim-time"),locSel=document.getElementById("sim-loc");
-    state.simTime=timeSel?timeSel.value:"now";state.simLoc=locSel?locSel.value:"dorm";
-    simulateReminder(state.simTime,state.simLoc);
+  else if(action==="place-set"){setPlace(btn.getAttribute("data-place"));}
+  else if(action==="dorm-set"){setDormHere();}
+  else if(action==="geo-check"){geoCheckDorm();}
+  else if(action==="sim-check"||action==="sim-ask"){
+    var modeSel=document.getElementById("sim-time-mode"),locSel=document.getElementById("sim-loc"),customInput=document.getElementById("sim-custom-time");
+    state.simTimeMode=modeSel?modeSel.value:state.simTimeMode;
+    if(customInput&&customInput.value)state.simCustomTime=customInput.value;
+    state.simLoc=locSel?locSel.value:state.simLoc;
+    state.simTime=state.simTimeMode==="custom"?state.simCustomTime:"now";
+    simulateReminder(state.simTime,state.simLoc,action==="sim-ask");
   }
   else if(action==="demo"){state.demoStep=Number(btn.getAttribute("data-i"));render();}
   else if(action==="demo-prev"){state.demoStep=(state.demoStep+DEMO.length-1)%DEMO.length;render();}
