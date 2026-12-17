@@ -207,7 +207,8 @@
       .hidden { display: none !important; }
     
       .meta-line{white-space:nowrap;font-size:clamp(.68rem,3.3vw,.875rem);letter-spacing:-.02em;color:var(--dim);margin-top:.35rem;max-width:100%;overflow:hidden}
-      .sound-wrap{display:flex;justify-content:center;margin-top:1.5rem}
+      .sound-wrap{display:flex;flex-direction:column;align-items:center;margin-top:1.5rem}
+      .sound-wrap .notice{text-align:center}
       .mode-box{width:100%;max-width:16rem;background:var(--surface);border-radius:999px;padding:.45rem .9rem .45rem 1.1rem;box-shadow:inset 0 0 0 1px var(--border)}
       .seg{display:grid;grid-template-columns:1fr 1fr;gap:.15rem;background:var(--bg);padding:.15rem;border-radius:999px}
       .seg button{border-radius:999px;padding:.28rem .5rem;font-size:.75rem;font-weight:800;color:var(--dim)}
@@ -1276,6 +1277,9 @@ function soundHtml(){
      '<button type="button" class="switch" role="switch" aria-checked="'+state.soundOn+'" aria-label="訊息通知聲開關" data-action="toggle-sound"></button>'+
      '<button type="button" class="btn-soft" data-action="test-sound">試聽</button></div></div>';
 }
+function noticeHtml(){
+  return state.notice?'<p class="notice pop-in" role="status">'+esc(state.notice)+"</p>":"";
+}
 function heroHtml(){
   var now=new Date(),next=nextAlarm();
   var mood=state.ringingId?"ringing":state.sessionState==="EATING"||state.sessionState==="FEEDBACK"?"happy":"normal";
@@ -1299,7 +1303,7 @@ function heroHtml(){
     h+='<p class="countdown">'+fmtCountdown(next.at-now)+"</p>";
     h+='<p class="sub">到時間我會提醒你吃飯</p>';
   }else h+='<h1 class="big">我是飯糰小助理</h1><p class="sub">提醒你吃飯，也幫你決定吃什麼。</p>';
-  if(state.notice)h+='<p class="notice pop-in" role="status">'+esc(state.notice)+"</p>";
+  if(state.tab!=="alarms")h+=noticeHtml();
   h+='<button type="button" class="direct-btn" data-action="direct-order">'+
     (state.sessionState==="ORDERED"?"訂單進行中 · 看進度":"🍙 直接點餐")+"</button>";
   return h+"</section>";
@@ -1449,7 +1453,7 @@ function orderHtml(){
 }
 
 function alarmsHtml(){
-  var h='<div class="sound-wrap">'+soundHtml()+'</div>';
+  var h='<div class="sound-wrap">'+soundHtml()+noticeHtml()+'</div>';
   h+='<section class="block"><div class="section-head"><h2>用餐鬧鐘</h2></div><ul class="alarm-list">';
   h+=state.alarms.map(function(a){
     var log=state.logs[a.id];
@@ -1740,6 +1744,17 @@ function runVerification(){
   state.mode=sv3.mode;state.platform=sv3.platform;state.pending=sv3.pending;state.orderAccepted=sv3.accepted;state.offerGiveUp=sv3.giveUp;state.sessionState=sv3.session;state.quantity=sv3.qty;state.note=sv3.note;state.order=sv3.order;state.tab=sv3.tab;state.lastConstraints=sv3.last;state.messages.length=sv3.msgLen;clearTimeout(advanceTimer);
   add("對話：指定店家",specOkResolve&&specOkResolve.status==="ok"&&specAlias&&specAlias.item.shop.indexOf("MRK")>=0&&specKfc&&specKfc.item.shop.indexOf("KFC")>=0&&specFlowOk&&specClosedOk&&specNotFoundOk&&specSimOk,"打店名/簡稱（すき家、MRK、肯德基）直接推薦該店、顯示三家就好，不要湯/好呀照常；休息明說營業時間給換一家/算了；找不到明說不亂推；模擬店也能指定");
   add("對話捲動不跳回上面",planBottom.follow&&!planUp.follow&&planUp.top===100&&planNone.follow,"狀態更新 render 後：靠近底部跟隨最新訊息捲到底，往上看舊訊息保留原位置，不重置到最上面");
+  var svNotice={tab:state.tab,notice:state.notice,soundOn:state.soundOn};
+  state.tab="alarms";state.soundOn=false;state.notice="先開啟通知聲，再試聽。";
+  var alarmNoticeHtml=alarmsHtml(),alarmHeroHtml=heroHtml();
+  var soundNoticeOk=alarmNoticeHtml.split("先開啟通知聲，再試聽。").length-1===1
+    &&alarmHeroHtml.indexOf("先開啟通知聲，再試聽。")<0
+    &&alarmNoticeHtml.indexOf("先開啟通知聲，再試聽。")>alarmNoticeHtml.indexOf('data-action="test-sound"')
+    &&!state.soundOn;
+  state.notice="訊息通知聲關了。";
+  soundNoticeOk=soundNoticeOk&&alarmsHtml().indexOf("訊息通知聲關了。")>=0&&heroHtml().indexOf("訊息通知聲關了。")<0;
+  state.tab=svNotice.tab;state.notice=svNotice.notice;state.soundOn=svNotice.soundOn;
+  add("鬧鐘：通知聲試聽提示",soundNoticeOk,"通知聲關閉時在鬧鐘分頁點試聽，提示「先開啟通知聲，再試聽。」顯示在通知聲膠囊下方且只出現一次，不直接打開；開關切換提示也能在鬧鐘分頁看到");
   state.verifyResults=results;
   return results;
 }
